@@ -27,15 +27,7 @@ def _format_stroke_assignment(strokes: list[Stroke]) -> list[str]:
 def generate_python(document: DesignDocument) -> str:
     """Generate a standalone PySide6 QWidget program using absolute coordinates."""
     element_types = {element.element_type for element in document.elements}
-    represented_ids = {
-        stroke_id
-        for element in document.elements
-        for stroke_id in element.source_stroke_ids
-    }
-    visible_strokes = [
-        stroke for stroke in document.strokes
-        if stroke.stroke_id not in represented_ids
-    ]
+    visible_strokes = list(document.unclaimed_strokes())
     has_strokes = bool(visible_strokes)
     has_chart = "chart" in element_types
     has_ellipse = "ellipse" in element_types
