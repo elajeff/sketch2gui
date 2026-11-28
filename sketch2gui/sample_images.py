@@ -1,10 +1,39 @@
-"""Utilities for exporting the user's original strokes as OCR sample images."""
+"""Render sketch ink for recognition and saved OCR samples."""
 from __future__ import annotations
 
 import math
 from typing import Iterable
 
 from .models import Stroke
+
+
+def ink_bounds(strokes: Iterable[Stroke]) -> tuple[float, float, float, float] | None:
+    points = [point for stroke in strokes for point in stroke.points]
+    if not points:
+        return None
+    x, y = zip(*points)
+    return min(x), min(y), max(x), max(y)
+
+
+def draw_ink(strokes: Iterable[Stroke], *, size: tuple[int, int], origin: tuple[float, float],
+             scale: float, padding: float, line_width: int):
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", size, "white")
+    draw = ImageDraw.Draw(image)
+    left, top = origin
+    for stroke in strokes:
+        coords = [
+            ((x - left + padding) * scale, (y - top + padding) * scale)
+            for x, y in stroke.points
+        ]
+        if len(coords) >= 2:
+            draw.line(coords, fill="black", width=line_width, joint="curve")
+        elif coords:
+            x, y = coords[0]
+            radius = max(1, line_width // 2)
+            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill="black")
+    return image
 
 
 def render_strokes(
@@ -20,11 +49,9 @@ def render_strokes(
     are scaled down uniformly to stay within ``max_dimension``; content is never
     truncated to a fixed width or height.
     """
-    from PIL import Image, ImageDraw
-
-    stroke_list = [stroke for stroke in strokes if stroke.points]
-    points = [point for stroke in stroke_list for point in stroke.points]
-    if not points:
+    stroke_list = list(strokes)
+    bounds = ink_bounds(stroke_list)
+    if bounds is None:
         raise ValueError("No strokes to save")
     if scale <= 0:
         raise ValueError("Scale must be greater than zero")
@@ -33,10 +60,7 @@ def render_strokes(
     if max_dimension < 48:
         raise ValueError("Maximum image dimension must be at least 48 pixels")
 
-    left = min(float(point[0]) for point in points)
-    top = min(float(point[1]) for point in points)
-    right = max(float(point[0]) for point in points)
-    bottom = max(float(point[1]) for point in points)
+    left, top, right, bottom = bounds
 
     content_width = max(right - left, 1.0)
     content_height = max(bottom - top, 1.0)
@@ -50,21 +74,7 @@ def render_strokes(
     width = max(48, int(math.ceil(desired_width * actual_scale)))
     height = max(48, int(math.ceil(desired_height * actual_scale)))
 
-    image = Image.new("RGB", (width, height), "white")
-    draw = ImageDraw.Draw(image)
-    line_width = max(1, int(round(2.0 * actual_scale)))
-
-    for stroke in stroke_list:
-        coords = [
-            ((float(x) - left + padding) * actual_scale,
-             (float(y) - top + padding) * actual_scale)
-            for x, y in stroke.points
-        ]
-        if len(coords) >= 2:
-            draw.line(coords, fill="black", width=line_width, joint="curve")
-        else:
-            x, y = coords[0]
-            radius = max(1, line_width // 2)
-            draw.ellipse((x - radius, y - radius, x + radius, y + radius), fill="black")
-
-    return image
+    return draw_ink(
+        stroke_list, size=(width, height), origin=(left, top), padding=padding,
+        scale=actual_scale, line_width=max(1, int(round(2.0 * actual_scale))),
+    )
