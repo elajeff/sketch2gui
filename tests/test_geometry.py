@@ -192,20 +192,6 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(len(ellipses), 1)
         self.assertEqual(ellipses[0].source_stroke_ids, [separate_circle.stroke_id])
 
-    def test_ocr_failure_keeps_geometry_suggestions_and_original_strokes(self):
-        outer = rectangle(20, 20, 320, 80)
-        lettering = Stroke([(45, 41), (49, 46), (53, 42), (57, 47), (62, 41)])
-        document = DesignDocument(strokes=[outer, lettering])
-
-        def failing_ocr(image):
-            raise RuntimeError("model inference failed")
-
-        elements = recognize_sketch(document, ocr=failing_ocr)
-
-        self.assertTrue(elements)
-        self.assertEqual(document.strokes, [outer, lettering])
-        self.assertFalse(any(element.element_type == "label" for element in elements))
-
     def test_empty_ocr_text_does_not_create_a_label(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),

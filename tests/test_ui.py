@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QMessageBox, Q
 
 from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, MAX_CELL_CHARS, DesignDocument, Stroke, UIElement
 from sketch2gui.ui.main_window import MainWindow
+from tests.helpers import rectangle
 
 
 class MainWindowEditingTests(unittest.TestCase):
@@ -749,6 +750,27 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(len(self.window.document.elements), 1)
         self.assertTrue(self.window.document.elements[0].needs_review)
         self.assertEqual(self.window.review_button.text(), "1 to review")
+
+    def test_ocr_inference_failure_keeps_geometry_and_warns(self):
+        strokes = [rectangle(20, 20, 320, 80), Stroke([(45, 41), (50, 47), (56, 41)])]
+        self.window.document = DesignDocument(strokes=strokes)
+        self.window.engine_combo.addItem("Test OCR", "test")
+        self.window.engine_combo.setCurrentIndex(self.window.engine_combo.findData("test"))
+        engine = Mock()
+        engine.recognize.side_effect = RuntimeError("model inference failed")
+        with (
+            patch("sketch2gui.ui.main_window.load_backend", return_value=engine),
+            patch.object(QMessageBox, "warning") as warning,
+        ):
+            self.window.interpret_button.click()
+            for _ in range(500):
+                if not self.window._busy:
+                    break
+                QTest.qWait(10)
+            warning.assert_called_once()
+            self.assertEqual(warning.call_args.args[1], "OCR failed")
+        self.assertEqual(self.window.document.strokes, strokes)
+        self.assertEqual(len(self.window.document.elements), 1)
 
     def test_canvas_click_selects_but_drag_inside_component_draws(self):
         self.window.resize(1280, 800)
