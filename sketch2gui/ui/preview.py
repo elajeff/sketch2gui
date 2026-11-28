@@ -4,10 +4,10 @@ from PySide6.QtCore import Qt, QObject, QEvent, Signal, QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath
 from PySide6.QtWidgets import (
     QWidget, QPushButton, QLineEdit, QLabel, QCheckBox, QComboBox, QTableWidget,
-    QTableWidgetItem, QFrame, QRadioButton, QAbstractItemView,
+    QTableWidgetItem, QFrame, QRadioButton, QAbstractItemView, QStyledItemDelegate,
 )
 
-from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, UIElement
+from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
 
 
 def paint_chart(painter: QPainter, rect: QRectF, values: list[float]) -> None:
@@ -123,6 +123,11 @@ class PreviewOverlay(QWidget):
         self.owner.paint_editor_overlays(painter)
 
 
+class _TableCellDelegate(QStyledItemDelegate):
+    def setModelData(self, editor, model, index):
+        model.setData(index, editor.text()[:MAX_CELL_CHARS], Qt.ItemDataRole.EditRole)
+
+
 class PreviewSurface(QWidget):
     element_selected = Signal(object)
     text_edit_finished = Signal(str, str)
@@ -218,6 +223,7 @@ class PreviewSurface(QWidget):
             widget.addItems(DEFAULT_DROPDOWN_OPTIONS)
         elif t == "table":
             widget = QTableWidget(element.table_rows, element.table_columns, self)
+            widget.setItemDelegate(_TableCellDelegate(widget))
             widget.setHorizontalHeaderLabels([f"Column {index + 1}" for index in range(element.table_columns)])
             widget.setVerticalHeaderLabels([str(index + 1) for index in range(element.table_rows)])
             for row in range(element.table_rows):
