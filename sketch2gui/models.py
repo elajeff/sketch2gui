@@ -32,41 +32,6 @@ def clamp(value: float, low: float, high: float) -> float:
     return min(max(low, value), high)
 
 
-def normalize_chart_values(values: list) -> list[float]:
-    if not isinstance(values, list) or len(values) > MAX_CHART_VALUES:
-        raise ValueError(f"Chart values must be a list containing at most {MAX_CHART_VALUES} numbers")
-    try:
-        numbers = [float(value) for value in values]
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError("Chart values must be finite numbers") from exc
-    if not all(math.isfinite(number) for number in numbers):
-        raise ValueError("Chart values must be finite numbers")
-    return numbers
-
-
-def table_dimensions(rows: int, columns: int) -> tuple[int, int]:
-    try:
-        return (
-            max(1, min(MAX_TABLE_SIZE, int(rows))),
-            max(1, min(MAX_TABLE_SIZE, int(columns))),
-        )
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(f"Table dimensions must be integers between 1 and {MAX_TABLE_SIZE}") from exc
-
-
-def resized_table(rows: int, columns: int, cells: list[list[str]]) -> tuple[int, int, list[list[str]]]:
-    rows, columns = table_dimensions(rows, columns)
-    if not isinstance(cells, list):
-        raise ValueError("Table cells must be a list of rows")
-    grid = []
-    for row_index in range(rows):
-        row = cells[row_index] if row_index < len(cells) else []
-        if not isinstance(row, list):
-            raise ValueError("Each table row must be a list")
-        grid.append([str(row[col])[:MAX_CELL_CHARS] if col < len(row) else "" for col in range(columns)])
-    return rows, columns, grid
-
-
 @dataclass
 class Stroke:
     points: list[tuple[float, float]]
@@ -236,6 +201,41 @@ class UIElement:
             table_rows=data.get("table_rows", 3), table_columns=data.get("table_columns", 3),
             table_cells=data.get("table_cells", []),
         )
+
+
+def normalize_chart_values(values: list) -> list[float]:
+    if not isinstance(values, list) or len(values) > MAX_CHART_VALUES:
+        raise ValueError(f"Chart values must be a list containing at most {MAX_CHART_VALUES} numbers")
+    try:
+        numbers = [float(value) for value in values]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Chart values must be finite numbers") from exc
+    if not all(math.isfinite(number) for number in numbers):
+        raise ValueError("Chart values must be finite numbers")
+    return numbers
+
+
+def table_dimensions(rows: int, columns: int) -> tuple[int, int]:
+    try:
+        return (
+            max(1, min(MAX_TABLE_SIZE, int(rows))),
+            max(1, min(MAX_TABLE_SIZE, int(columns))),
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"Table dimensions must be integers between 1 and {MAX_TABLE_SIZE}") from exc
+
+
+def resized_table(rows: int, columns: int, cells: list[list[str]]) -> tuple[int, int, list[list[str]]]:
+    rows, columns = table_dimensions(rows, columns)
+    if not isinstance(cells, list):
+        raise ValueError("Table cells must be a list of rows")
+    grid = []
+    for row_index in range(rows):
+        row = cells[row_index] if row_index < len(cells) else []
+        if not isinstance(row, list):
+            raise ValueError("Each table row must be a list")
+        grid.append([str(row[col])[:MAX_CELL_CHARS] if col < len(row) else "" for col in range(columns)])
+    return rows, columns, grid
 
 
 def overlap_ratio(a: UIElement, b: UIElement) -> float:
