@@ -104,7 +104,7 @@ class DrawingCanvas(QWidget):
         """Return the topmost component containing a document-space point."""
         x, y = point
         return next(
-            (element for element in reversed(self.document.elements)
+            (element for element in reversed(self.document.ordered_elements())
              if element.x <= x <= element.x + element.width
              and element.y <= y <= element.y + element.height),
             None,
@@ -131,7 +131,7 @@ class DrawingCanvas(QWidget):
                 # Keep resize handles usable at those edges without making the
                 # entire component hit box unnecessarily larger.
                 resize_handle_tolerance = 12.0
-                for element in reversed(self.document.elements):
+                for element in reversed(self.document.ordered_elements()):
                     corners = (
                         (element.x, element.y),
                         (element.x + element.width, element.y),
@@ -388,7 +388,7 @@ class DrawingCanvas(QWidget):
                 painter.drawRect(int(min(x1, x2)), int(min(y1, y2)), int(abs(x2-x1)), int(abs(y2-y1)))
 
         # Tool-created components are explicit model objects, not approximate ink.
-        for element in self.document.elements:
+        for element in self.document.ordered_elements():
             if element.source_stroke_ids:
                 continue
             x, y, w, h = element.x, element.y, element.width, element.height
