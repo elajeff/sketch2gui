@@ -32,7 +32,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-"%PYTHON%" -c "from importlib.metadata import version; [version(p) for p in ('PySide6', 'Pillow', 'paddlepaddle', 'paddleocr')]" >nul 2>nul
+"%PYTHON%" -c "from importlib.metadata import version; [version(p) for p in ('PySide6-Essentials', 'Pillow', 'paddlepaddle', 'paddleocr')]" >nul 2>nul
 if errorlevel 1 set "NEED_INSTALL=1"
 
 if defined NEED_INSTALL (
