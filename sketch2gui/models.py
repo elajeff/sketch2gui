@@ -1,6 +1,7 @@
 """Shared, serializable design model used by the canvas, preview, and code generator."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 import copy
 import math
@@ -32,9 +33,9 @@ def clamp(value: float, low: float, high: float) -> float:
     return min(max(low, value), high)
 
 
-@dataclass
+@dataclass(frozen=True)
 class Stroke:
-    points: list[tuple[float, float]]
+    points: Sequence[tuple[float, float]]
     stroke_id: str = field(default_factory=lambda: new_id("stroke"))
     width: float = 3.0
 
@@ -45,7 +46,7 @@ class Stroke:
             raise ValueError("Stroke width must be a finite number") from exc
         if not math.isfinite(width):
             raise ValueError("Stroke width must be a finite number")
-        self.width = min(20.0, max(0.5, width))
+        object.__setattr__(self, "width", min(20.0, max(0.5, width)))
 
         if not isinstance(self.points, (list, tuple)):
             raise ValueError("Stroke points must be a list of coordinate pairs")
@@ -60,7 +61,7 @@ class Stroke:
             if not math.isfinite(x) or not math.isfinite(y):
                 raise ValueError("Stroke coordinates must be finite numbers")
             normalized_points.append((x, y))
-        self.points = normalized_points
+        object.__setattr__(self, "points", tuple(normalized_points))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -74,7 +75,7 @@ class Stroke:
         if not isinstance(data, dict):
             raise ValueError("Each project stroke must be a JSON object")
         points = data.get("points", [])
-        if not isinstance(points, list) or any(not isinstance(p, (list, tuple)) or len(p) != 2 for p in points):
+        if not isinstance(points, list):
             raise ValueError("Invalid stroke points")
         return cls(points, str(data.get("id") or new_id("stroke")), data.get("width", 3.0))
 
@@ -301,7 +302,7 @@ class DesignDocument:
     name: str = "Untitled sketch"
 
     def snapshot(self) -> "DesignDocument":
-        # Editor operations add and remove whole strokes. Their point lists are never edited.
+        # Strokes are immutable and can be shared by the editor, worker and history.
         return replace(self, strokes=self.strokes.copy(), elements=copy.deepcopy(self.elements))
 
     def element(self, element_id: str | None) -> UIElement | None:
