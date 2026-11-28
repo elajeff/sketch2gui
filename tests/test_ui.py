@@ -13,8 +13,9 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QMessageBox, QPushButton, QTableWidget
 
-from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, DesignDocument, Stroke, UIElement
+from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, MAX_CELL_CHARS, DesignDocument, Stroke, UIElement
 from sketch2gui.ui.main_window import MainWindow
+from tests.helpers import rectangle
 
 
 class MainWindowEditingTests(unittest.TestCase):
@@ -143,6 +144,26 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.redo_button.click()
         self.assertEqual(self.window.document.elements, [])
         self.window.undo_button.click()
+        self.assertEqual(len(self.window.document.elements), 1)
+
+    def test_recognized_component_can_be_deleted_with_its_strokes(self):
+        stroke = Stroke([(20, 30), (180, 30)])
+        self.window.document.strokes = [stroke]
+        self.element.source_stroke_ids = [stroke.stroke_id]
+        self.window.select_element(self.element.element_id)
+
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            self.window.delete_button.click()
+        self.assertEqual(self.window.document.strokes, [stroke])
+        self.window.undo()
+        self.window.select_element(self.element.element_id)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            self.window.delete_button.click()
+        self.assertEqual(self.window.document.elements, [])
+        self.assertEqual(self.window.document.strokes, [])
+        self.assertNotIn("_sketch_strokes", self.window.code_editor.toPlainText())
+        self.window.undo()
+        self.assertEqual(self.window.document.strokes, [stroke])
         self.assertEqual(len(self.window.document.elements), 1)
 
     def test_save_open_and_export_file_actions_preserve_the_design(self):
@@ -693,6 +714,21 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertIn("QTableWidget(2, 2, self)", self.window.code_editor.toPlainText())
         self.assertIn("QTableWidgetItem('Name')", self.window.code_editor.toPlainText())
 
+    def test_long_table_edit_matches_the_saved_cell(self):
+        table = UIElement("table", 10, 10, 220, 120)
+        self.window.add_created_element(table)
+        preview = self.window.preview.findChild(QTableWidget)
+        item = preview.item(0, 0)
+        preview.editItem(item)
+        editor = preview.findChild(QLineEdit)
+        text = "A" * MAX_CELL_CHARS
+        editor.setText(text + "B")
+        QTest.keyClick(editor, Qt.Key.Key_Return)
+        QApplication.processEvents()
+        self.assertEqual(item.text(), text)
+        self.assertEqual(table.table_cells[0][0], text)
+        self.assertIn(f"QTableWidgetItem({text!r})", self.window.code_editor.toPlainText())
+
     def test_interpret_button_turns_canvas_strokes_into_reviewable_suggestions(self):
         self.window.document.elements = []
         self.window._refresh_all()
@@ -734,6 +770,27 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(len(self.window.document.elements), 1)
         self.assertTrue(self.window.document.elements[0].needs_review)
         self.assertEqual(self.window.review_button.text(), "1 to review")
+
+    def test_ocr_inference_failure_keeps_geometry_and_warns(self):
+        strokes = [rectangle(20, 20, 320, 80), Stroke([(45, 41), (50, 47), (56, 41)])]
+        self.window.document = DesignDocument(strokes=strokes)
+        self.window.engine_combo.addItem("Test OCR", "test")
+        self.window.engine_combo.setCurrentIndex(self.window.engine_combo.findData("test"))
+        engine = Mock()
+        engine.recognize.side_effect = RuntimeError("model inference failed")
+        with (
+            patch("sketch2gui.ui.main_window.load_backend", return_value=engine),
+            patch.object(QMessageBox, "warning") as warning,
+        ):
+            self.window.interpret_button.click()
+            for _ in range(500):
+                if not self.window._busy:
+                    break
+                QTest.qWait(10)
+            warning.assert_called_once()
+            self.assertEqual(warning.call_args.args[1], "OCR failed")
+        self.assertEqual(self.window.document.strokes, strokes)
+        self.assertEqual(len(self.window.document.elements), 1)
 
     def test_canvas_selects_button_in_front_of_later_panel(self):
         button = UIElement("button", 40, 40, 100, 40)
