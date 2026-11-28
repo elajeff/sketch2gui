@@ -102,7 +102,6 @@ class PaddleOCRBackend:
         self._model = TextRecognition(model_name="en_PP-OCRv5_mobile_rec")
 
     def recognize(self, image: Any) -> OCRResult:
-        from PIL import Image
         start = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="sketch2gui-ocr-") as folder:
             path = Path(folder) / "text-line.png"

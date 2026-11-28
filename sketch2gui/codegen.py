@@ -1,17 +1,7 @@
 """Readable, deterministic Python source generation from the shared model."""
 from __future__ import annotations
 
-import keyword
-import re
-
 from .models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement
-
-
-def _safe_identifier(value: str, fallback: str) -> str:
-    cleaned = re.sub(r"\W+", "_", value).strip("_")
-    if not cleaned or cleaned[0].isdigit() or keyword.iskeyword(cleaned):
-        cleaned = fallback
-    return cleaned
 
 
 def _format_stroke_assignment(strokes: list[Stroke]) -> list[str]:
@@ -34,10 +24,8 @@ def _format_stroke_assignment(strokes: list[Stroke]) -> list[str]:
     return lines
 
 
-def generate_python(document: DesignDocument, class_name: str = "GeneratedWindow") -> str:
+def generate_python(document: DesignDocument) -> str:
     """Generate a standalone PySide6 QWidget program using absolute coordinates."""
-    class_name = _safe_identifier(class_name, "GeneratedWindow")
-    class_name = "".join(part[:1].upper() + part[1:] for part in class_name.split("_")) or "GeneratedWindow"
     element_types = {element.element_type for element in document.elements}
     represented_ids = {
         stroke_id
@@ -145,7 +133,7 @@ def generate_python(document: DesignDocument, class_name: str = "GeneratedWindow
         widget_initialization.extend(_element_code(element, index))
 
     class_lines = [
-        f"class {class_name}(QWidget):",
+        "class GeneratedWindow(QWidget):",
         "    def __init__(self):",
         "        super().__init__()",
         f"        self.setWindowTitle({document.name!r})",
@@ -179,7 +167,7 @@ def generate_python(document: DesignDocument, class_name: str = "GeneratedWindow
         "",
         "if __name__ == '__main__':",
         "    app = QApplication(sys.argv)",
-        f"    window = {class_name}()",
+        "    window = GeneratedWindow()",
         "    window.show()",
         "    sys.exit(app.exec())",
         "",

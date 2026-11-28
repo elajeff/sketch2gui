@@ -13,13 +13,13 @@ import json
 from pathlib import Path
 
 
-def load(path: Path) -> tuple[dict, dict, dict[str, dict]]:
+def load(path: Path) -> tuple[dict, dict[str, dict]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     details = data.get("engines", {}).get("paddle")
     if not isinstance(details, dict) or "samples" not in details:
         raise ValueError(f"No completed PaddleOCR results in {path}")
     rows = {row["image"]: row for row in details["samples"] if "image" in row}
-    return data, details, rows
+    return details, rows
 
 
 def main() -> int:
@@ -28,7 +28,7 @@ def main() -> int:
     parser.add_argument("--variants-root", type=Path, required=True)
     args = parser.parse_args()
 
-    _, base, base_rows = load(args.baseline)
+    base, base_rows = load(args.baseline)
     results = [("original", base)]
 
     for variant in ("tight_pad", "thicker_ink", "binary"):
@@ -36,7 +36,7 @@ def main() -> int:
         if not path.is_file():
             print(f"Skipping {variant}: missing {path}")
             continue
-        _, details, rows = load(path)
+        details, rows = load(path)
         base_truth = {name: row.get("truth", "") for name, row in base_rows.items()}
         other_truth = {name: row.get("truth", "") for name, row in rows.items()}
         if base_truth != other_truth:
