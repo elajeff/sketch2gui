@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 import copy
 import math
-from typing import Any
+from typing import Any, Iterator
 from uuid import uuid4
 
 SUPPORTED_ELEMENT_TYPES = {
@@ -331,6 +331,10 @@ class DesignDocument:
     def ordered_elements(self) -> list[UIElement]:
         """Panels first, then top to bottom and left to right, so panels stay behind their contents."""
         return sorted(self.elements, key=lambda element: (element.element_type != "panel", element.y, element.x))
+
+    def unclaimed_strokes(self) -> Iterator[Stroke]:
+        claimed = {stroke_id for element in self.elements for stroke_id in element.source_stroke_ids}
+        return (stroke for stroke in self.strokes if stroke.stroke_id not in claimed)
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "DesignDocument":

@@ -7,7 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QFont
 from PySide6.QtWidgets import QWidget
 
 from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
-from .preview import paint_chart
+from .painting import paint_chart
 
 
 DRAWING_FOOTER_HEIGHT = 28
