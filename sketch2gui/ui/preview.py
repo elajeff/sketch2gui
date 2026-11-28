@@ -8,35 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
-
-
-def paint_chart(painter: QPainter, rect: QRectF, values: list[float]) -> None:
-    """Draw the line chart shown on the canvas and in the preview."""
-    left, right = rect.left() + 8, max(rect.left() + 9, rect.right() - 8)
-    top, bottom = rect.top() + 8, max(rect.top() + 9, rect.bottom() - 8)
-    painter.setPen(QPen(QColor("#E2E8F0"), 1))
-    for level in (1, 2, 3):
-        y = top + (bottom - top) * level / 4
-        painter.drawLine(QPointF(left, y), QPointF(right, y))
-    painter.setPen(QPen(QColor("#64748B"), 1.2))
-    painter.drawLine(QPointF(left, top), QPointF(left, bottom))
-    painter.drawLine(QPointF(left, bottom), QPointF(right, bottom))
-    if len(values) < 2:
-        painter.setPen(QColor("#64748B"))
-        painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Add 2+ values in Properties")
-        return
-    magnitude = max(abs(value) for value in values) or 1.0
-    values = [value / magnitude for value in values]
-    low, high = min(values), max(values)
-    span = high - low or 1.0
-    points = [QPointF(left + (right - left) * index / (len(values) - 1),
-                      bottom - (value - low) / span * (bottom - top))
-              for index, value in enumerate(values)]
-    painter.setPen(QPen(QColor("#2563EB"), 2.2))
-    painter.drawPolyline(points)
-    painter.setBrush(QColor("#2563EB"))
-    for point in points:
-        painter.drawEllipse(point, 2, 2)
+from .painting import paint_chart
 
 
 class _ChartPreviewWidget(QWidget):
@@ -88,13 +60,8 @@ class _StrokePreviewLayer(QWidget):
         painter.translate(offset_x, offset_y)
         painter.scale(scale, scale)
         painter.setClipRect(0, 0, document.width, document.height)
-        consumed_ids = {
-            stroke_id
-            for element in document.elements
-            for stroke_id in element.source_stroke_ids
-        }
-        for stroke in document.strokes:
-            if stroke.stroke_id in consumed_ids or len(stroke.points) < 2:
+        for stroke in document.unclaimed_strokes():
+            if len(stroke.points) < 2:
                 continue
             path = QPainterPath(QPointF(*stroke.points[0]))
             for point in stroke.points[1:]:
@@ -179,16 +146,18 @@ class PreviewSurface(QWidget):
                     )
                 )
             self._widgets.append(widget)
-        self._relayout()
-        self.overlay.setGeometry(self.rect())
-        self.overlay.raise_()
-        self.overlay.update()
-        self.update()
+        self.update_geometry()
 
     def update_strokes(self) -> None:
         """Redraw original ink without rebuilding the interactive component widgets."""
         self._stroke_layer.update()
         self.update()
+
+    def update_text(self, element: UIElement) -> None:
+        for widget in self._widgets:
+            if widget.property("element_id") == element.element_id:
+                self._set_widget_text(widget, element)
+                break
 
     def set_selected_many(self, element_ids, primary: str | None = None) -> None:
         self.selected_ids = set(element_ids or ())
@@ -199,21 +168,19 @@ class PreviewSurface(QWidget):
     def _make_widget(self, element: UIElement) -> QWidget:
         t = element.element_type
         if t == "button":
-            widget = QPushButton(element.text or "Button", self)
+            widget = QPushButton(self)
             widget.setStyleSheet("QPushButton { background:#2563EB; color:white; border:0; border-radius:5px; padding:4px 9px; }")
         elif t in ("text_field", "search_field"):
             widget = QLineEdit(self)
-            widget.setText(element.text)
-            widget.setPlaceholderText(element.placeholder or DEFAULT_PLACEHOLDER[t])
             widget.setReadOnly(True)
             widget.editingFinished.connect(lambda current=widget: self._finish_inline_edit(current))
             widget.setStyleSheet("QLineEdit { border:1px solid #B8C1CF; border-radius:5px; padding:4px 8px; background:white; color:#172033; }")
         elif t == "label":
-            widget = QLabel(element.text or "Label", self)
+            widget = QLabel(self)
             widget.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
             widget.setStyleSheet("color:#172033; background:transparent;")
         elif t == "checkbox":
-            widget = QCheckBox(element.text or "Option", self)
+            widget = QCheckBox(self)
         elif t == "dropdown":
             widget = QComboBox(self)
             widget.addItems(DEFAULT_DROPDOWN_OPTIONS)
@@ -237,12 +204,24 @@ class PreviewSurface(QWidget):
             widget.setFrameShape(QFrame.Shape.StyledPanel)
             widget.setStyleSheet("QFrame { border:1px solid #B8C1CF; border-radius:4px; background:rgba(242,245,249,90); }")
         elif t == "radio_button":
-            widget = QRadioButton(element.text or "Option", self)
+            widget = QRadioButton(self)
         else:  # line
             widget = QFrame(self)
-            widget.setFrameShape(QFrame.Shape.VLine if element.height > element.width else QFrame.Shape.HLine)
             widget.setStyleSheet("QFrame { color:#9AA5B5; }")
+        self._set_widget_text(widget, element)
         return widget
+
+    @staticmethod
+    def _set_widget_text(widget: QWidget, element: UIElement) -> None:
+        if isinstance(widget, QLineEdit):
+            widget.setText(element.text)
+            widget.setPlaceholderText(element.placeholder or DEFAULT_PLACEHOLDER[element.element_type])
+        elif isinstance(widget, QPushButton):
+            widget.setText(element.text or "Button")
+        elif isinstance(widget, QLabel):
+            widget.setText(element.text or "Label")
+        elif isinstance(widget, (QCheckBox, QRadioButton)):
+            widget.setText(element.text or "Option")
 
     def _preview_transform(self) -> tuple[float, int, int, int, int]:
         """Return the shared scale, centered offset and rendered canvas size."""
@@ -256,20 +235,24 @@ class PreviewSurface(QWidget):
         offset_y = max(0, (self.height() - rendered_h) // 2)
         return scale, offset_x, offset_y, rendered_w, rendered_h
 
-    def _relayout(self) -> None:
+    def update_geometry(self) -> None:
         scale, offset_x, offset_y, _, _ = self._preview_transform()
-        elements_by_id = {element.element_id: element for element in self.document.elements}
-        for widget in self._widgets:
-            element = elements_by_id.get(widget.property("element_id"))
-            if element is None:
-                widget.hide()
+        widgets = {widget.property("element_id"): widget for widget in self._widgets}
+        for element in self.document.ordered_elements():
+            widget = widgets.pop(element.element_id, None)
+            if widget is None:
                 continue
             x = offset_x + int(element.x * scale)
             y = offset_y + int(element.y * scale)
             w = max(12, int(element.width * scale))
             h = max(12, int(element.height * scale))
             widget.setGeometry(x, y, w, h)
+            if element.element_type == "line":
+                widget.setFrameShape(QFrame.Shape.VLine if element.height > element.width else QFrame.Shape.HLine)
+            widget.raise_()
             widget.setVisible(True)
+        for widget in widgets.values():
+            widget.hide()
         self._stroke_layer.setGeometry(self.rect())
         self._stroke_layer.lower()
         self._stroke_layer.update()
@@ -279,7 +262,7 @@ class PreviewSurface(QWidget):
         self.update()
 
     def resizeEvent(self, event):
-        self._relayout()
+        self.update_geometry()
         super().resizeEvent(event)
 
     def _finish_inline_edit(self, widget: QLineEdit) -> None:

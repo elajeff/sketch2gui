@@ -670,24 +670,16 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertLessEqual(component.x + component.width, self.window.document.width)
         self.assertLessEqual(component.y + component.height, self.window.document.height)
 
-    def test_duplicate_alignment_and_move_resize(self):
-        first = UIElement("button", 20, 30, 100, 40, text="One", confirmed=True)
-        second = UIElement("button", 180, 100, 100, 40, text="Two", confirmed=True)
-        self.window.document.elements = [first, second]
+    def test_duplicate_places_a_copy_with_a_new_id(self):
+        original = UIElement("button", 20, 30, 100, 40, text="One", confirmed=True)
+        self.window.document.elements = [original]
         self.window._refresh_all()
-        self.window.select_element(first.element_id)
-        self.window.toggle_selected_element(second.element_id)
-        self.window.align_combo.setCurrentIndex(self.window.align_combo.findData("left"))
-        self.window.align_selected_elements()
-        self.assertEqual(self.window.document.elements[1].x, self.window.document.elements[0].x)
-
-        self.window.commit_element_geometry(first.element_id, 40, 50, 130, 45)
-        self.assertEqual((first.x, first.y, first.width, first.height), (40.0, 50.0, 130.0, 45.0))
-        self.window.select_element(first.element_id)
+        self.window.select_element(original.element_id)
         self.window.duplicate_selected_elements()
-        self.assertEqual(len(self.window.document.elements), 3)
-        self.assertEqual(len({item.element_id for item in self.window.document.elements}), len(self.window.document.elements))
-        self.assertNotEqual(self.window.document.elements[-1].element_id, first.element_id)
+        original, duplicate = self.window.document.elements
+        self.assertNotEqual(duplicate.element_id, original.element_id)
+        self.assertEqual(duplicate.text, original.text)
+        self.assertGreater(duplicate.x, original.x)
 
     def test_center_alignment_makes_no_edits_when_a_component_does_not_fit(self):
         anchor = UIElement("button", 0, 0, 30, 30)
@@ -745,6 +737,27 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.undo()
         self.assertEqual(len(self.window.document.strokes[0].points), 10_000)
         self.assertFalse(any(element.text == "Latest edit" for element in self.window.document.elements))
+
+    def test_text_and_geometry_edits_keep_other_preview_widgets(self):
+        field = UIElement("text_field", 20, 20, 140, 30)
+        button = UIElement("button", 20, 80, 100, 30, text="Before")
+        self.window.document.elements = [field, button]
+        self.window._refresh_all()
+        self.window.select_element(button.element_id)
+        input_widget = self.window.preview.findChild(QLineEdit)
+        button_widget = self.window.preview.findChild(QPushButton)
+
+        self.window.change_element_property("text", "After")
+        self.assertEqual(button_widget.text(), "After")
+        self.assertIs(self.window.preview.findChild(QLineEdit), input_widget)
+        before = button_widget.x()
+        self.window.commit_element_geometry(button.element_id, 160, 80, 100, 30)
+        self.assertGreater(button_widget.x(), before)
+        self.assertIs(self.window.preview.findChild(QLineEdit), input_widget)
+        self.window.select_element(field.element_id)
+        self.window.toggle_selected_element(button.element_id)
+        self.window.align_selected_elements()
+        self.assertEqual(input_widget.x(), button_widget.x())
 
     def test_table_configuration_and_cell_edits_update_model_and_code(self):
         table = UIElement("table", 10, 10, 220, 120)
