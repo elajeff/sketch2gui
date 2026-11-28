@@ -98,15 +98,25 @@ class InterpretWorker(QRunnable):
         self.signals = WorkerSignals()
 
     def run(self):
+        ocr_error = None
         try:
             ocr_callable = None
             if self.engine_name != "off":
                 backend = load_backend(self.engine_name)
-                ocr_callable = backend.recognize
+
+                def ocr_callable(image):
+                    nonlocal ocr_error
+                    if ocr_error is None:
+                        try:
+                            return backend.recognize(image)
+                        except Exception as exc:
+                            ocr_error = f"{type(exc).__name__}: {exc}"
+                    return None
+
             result = recognize_sketch(self.document, ocr=ocr_callable)
             if len(result) > MAX_PROJECT_ELEMENTS:
                 raise ValueError(f"Recognition produced more than {MAX_PROJECT_ELEMENTS} components")
-            self.signals.finished.emit(result, None)
+            self.signals.finished.emit(result, ocr_error)
         except Exception as exc:
             self.signals.finished.emit(None, f"{type(exc).__name__}: {exc}")
 
@@ -580,7 +590,7 @@ class MainWindow(QMainWindow):
         self._worker = None
         self._pending_engine = None
         self._set_recognition_busy(False)
-        if error:
+        if result is None:
             self._pending_elements = []
             self._pending_before = None
             self._refresh_all()
@@ -618,6 +628,11 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             f"Interpreted sketch · {len(self.document.elements)} components, {count} to review.", 5000
         )
+        if error:
+            QMessageBox.warning(
+                self, "OCR failed",
+                f"{error}\n\nGeometry suggestions are available. Some labels may be missing.",
+            )
 
     def update_preview_text(self, element_id: str, value: str):
         element = self.document.element(element_id)
