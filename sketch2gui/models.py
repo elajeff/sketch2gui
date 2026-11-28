@@ -32,6 +32,41 @@ def clamp(value: float, low: float, high: float) -> float:
     return min(max(low, value), high)
 
 
+def normalize_chart_values(values: list) -> list[float]:
+    if not isinstance(values, list) or len(values) > MAX_CHART_VALUES:
+        raise ValueError(f"Chart values must be a list containing at most {MAX_CHART_VALUES} numbers")
+    try:
+        numbers = [float(value) for value in values]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("Chart values must be finite numbers") from exc
+    if not all(math.isfinite(number) for number in numbers):
+        raise ValueError("Chart values must be finite numbers")
+    return numbers
+
+
+def table_dimensions(rows: int, columns: int) -> tuple[int, int]:
+    try:
+        return (
+            max(1, min(MAX_TABLE_SIZE, int(rows))),
+            max(1, min(MAX_TABLE_SIZE, int(columns))),
+        )
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"Table dimensions must be integers between 1 and {MAX_TABLE_SIZE}") from exc
+
+
+def resized_table(rows: int, columns: int, cells: list[list[str]]) -> tuple[int, int, list[list[str]]]:
+    rows, columns = table_dimensions(rows, columns)
+    if not isinstance(cells, list):
+        raise ValueError("Table cells must be a list of rows")
+    grid = []
+    for row_index in range(rows):
+        row = cells[row_index] if row_index < len(cells) else []
+        if not isinstance(row, list):
+            raise ValueError("Each table row must be a list")
+        grid.append([str(row[col])[:MAX_CELL_CHARS] if col < len(row) else "" for col in range(columns)])
+    return rows, columns, grid
+
+
 @dataclass
 class Stroke:
     points: list[tuple[float, float]]
@@ -123,36 +158,14 @@ class UIElement:
             if not math.isfinite(ocr_confidence):
                 raise ValueError("OCR confidence must be a finite number or None")
             self.ocr_confidence = clamp(ocr_confidence, 0.0, 1.0)
-        if not isinstance(self.chart_values, list) or len(self.chart_values) > MAX_CHART_VALUES:
-            raise ValueError(f"Chart values must be a list containing at most {MAX_CHART_VALUES} numbers")
-        clean_values = []
-        for value in self.chart_values:
-            try:
-                number = float(value)
-            except (TypeError, ValueError, OverflowError) as exc:
-                raise ValueError("Chart values must be finite numbers") from exc
-            if not math.isfinite(number):
-                raise ValueError("Chart values must be finite numbers")
-            clean_values.append(number)
-        self.chart_values = clean_values
-        try:
-            self.table_rows = max(1, min(MAX_TABLE_SIZE, int(self.table_rows)))
-            self.table_columns = max(1, min(MAX_TABLE_SIZE, int(self.table_columns)))
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(f"Table dimensions must be integers between 1 and {MAX_TABLE_SIZE}") from exc
-        if self.element_type != "table":
-            self.table_cells = []
+        self.chart_values = normalize_chart_values(self.chart_values)
+        if self.element_type == "table":
+            self.table_rows, self.table_columns, self.table_cells = resized_table(
+                self.table_rows, self.table_columns, self.table_cells,
+            )
         else:
-            if not isinstance(self.table_cells, list):
-                raise ValueError("Table cells must be a list of rows")
-            normalized_cells: list[list[str]] = []
-            for row_index in range(self.table_rows):
-                row = self.table_cells[row_index] if row_index < len(self.table_cells) else []
-                if not isinstance(row, list):
-                    raise ValueError("Each table row must be a list")
-                normalized_cells.append([str(row[col])[:MAX_CELL_CHARS] if col < len(row) else ""
-                                         for col in range(self.table_columns)])
-            self.table_cells = normalized_cells
+            self.table_rows, self.table_columns = table_dimensions(self.table_rows, self.table_columns)
+            self.table_cells = []
 
     @property
     def needs_review(self) -> bool:
@@ -170,10 +183,9 @@ class UIElement:
             raise ValueError(f"Unsupported component type: {element_type}")
         previous_type = self.element_type
         if element_type == "table" and previous_type != "table":
-            self.table_cells = [
-                ["" for _ in range(self.table_columns)]
-                for _ in range(self.table_rows)
-            ]
+            self.table_rows, self.table_columns, self.table_cells = resized_table(
+                self.table_rows, self.table_columns, [],
+            )
         elif previous_type == "table" and element_type != "table":
             self.table_cells = []
         self.element_type = element_type

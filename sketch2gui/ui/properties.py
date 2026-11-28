@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import math
-
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLabel, QComboBox, QLineEdit, QSpinBox, QGroupBox
 
-from ..models import MAX_CHART_VALUES, MAX_TABLE_SIZE, SUPPORTED_ELEMENT_TYPES, UIElement
+from ..models import MAX_CHART_VALUES, MAX_TABLE_SIZE, SUPPORTED_ELEMENT_TYPES, UIElement, normalize_chart_values
 
 TYPE_LABELS = {
     "button": "Button", "text_field": "Text field", "search_field": "Search field",
@@ -107,11 +105,7 @@ class PropertiesPanel(QWidget):
                 values = []
             else:
                 parts = [part.strip() for part in raw.split(",")]
-                if len(parts) > MAX_CHART_VALUES or any(not part for part in parts):
-                    raise ValueError
-                values = [float(part) for part in parts]
-                if any(not math.isfinite(value) for value in values):
-                    raise ValueError
+                values = normalize_chart_values(parts)
         except ValueError:
             self.chart_values_edit.setStyleSheet("QLineEdit { border: 1px solid #D92D20; }")
             self.chart_values_edit.setToolTip(f"Enter up to {MAX_CHART_VALUES} comma-separated finite numbers, e.g. 4, 7, 3, 8.")
