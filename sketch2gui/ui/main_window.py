@@ -745,16 +745,33 @@ class MainWindow(QMainWindow):
     def delete_selected_element(self):
         if self._busy or not self.selected_ids:
             return
-        before = len(self.document.elements)
-        self._snapshot()
-        self.document.elements = [e for e in self.document.elements if e.element_id not in self.selected_ids]
-        removed_count = before - len(self.document.elements)
-        if removed_count <= 0:
+        removed = [element for element in self.document.elements if element.element_id in self.selected_ids]
+        if not removed:
             return
+        kept = [element for element in self.document.elements if element.element_id not in self.selected_ids]
+        kept_ids = {stroke_id for element in kept for stroke_id in element.source_stroke_ids}
+        source_ids = {stroke_id for element in removed for stroke_id in element.source_stroke_ids} - kept_ids
+        remove_strokes = False
+        if source_ids:
+            answer = QMessageBox.question(
+                self, "Delete components",
+                "Delete the original strokes too? Choose No to keep them as freehand drawing.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            if answer == QMessageBox.StandardButton.Cancel:
+                return
+            remove_strokes = answer == QMessageBox.StandardButton.Yes
+        self._snapshot()
+        self.document.elements = kept
+        if remove_strokes:
+            self.document.strokes = [
+                stroke for stroke in self.document.strokes if stroke.stroke_id not in source_ids
+            ]
         self.selected_ids.clear()
         self.selected_id = None
         self._refresh_all()
-        self.statusBar().showMessage(f"Deleted {removed_count} component(s). Undo restores them.", 2500)
+        self.statusBar().showMessage(f"Deleted {len(removed)} component(s). Undo restores them.", 2500)
 
     def clear_drawing(self):
         if self._busy:
