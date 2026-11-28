@@ -4,59 +4,25 @@ from __future__ import annotations
 import tempfile
 import time
 from pathlib import Path
-from typing import Any
 
 from PIL import Image, ImageOps
 
 from .base import OCRResult
 
 
-def _find_text_and_score(value: Any) -> tuple[str, float | None]:
-    """Handle the result shapes returned by PaddleOCR's result wrappers."""
-    if hasattr(value, "json"):
-        value = value.json
-    if callable(value):
-        try:
-            value = value()
-        except Exception:
-            pass
-    if isinstance(value, str):
-        import json
-        try:
-            value = json.loads(value)
-        except Exception:
-            return value, None
-    if isinstance(value, dict):
-        # Text recognition module uses rec_text / rec_score in its result payload.
-        text = value.get("rec_text", value.get("rec_texts", value.get("text")))
-        score = value.get("rec_score", value.get("rec_scores", value.get("score", value.get("confidence"))))
-        if isinstance(text, list):
-            if isinstance(score, list):
-                numeric = []
-                for item in score:
-                    try:
-                        numeric.append(float(item))
-                    except (TypeError, ValueError):
-                        pass
-                score = (sum(numeric) / len(numeric)) if numeric else None
-            text = " ".join(map(str, text))
-        if text is not None:
-            try:
-                score = float(score) if score is not None else None
-            except (TypeError, ValueError):
-                score = None
-            return str(text), score
-        for child in value.values():
-            result = _find_text_and_score(child)
-            if result[0]:
-                return result
-    elif isinstance(value, (list, tuple)):
-        collected = [_find_text_and_score(item) for item in value]
-        texts = [item[0] for item in collected if item[0]]
-        scores = [item[1] for item in collected if item[1] is not None]
-        if texts:
-            return " ".join(texts), (sum(scores) / len(scores) if scores else None)
-    return "", None
+def _read_prediction(predictions: list[dict]) -> tuple[str, float | None]:
+    if len(predictions) != 1 or not isinstance(predictions[0], dict):
+        raise ValueError("PaddleOCR did not return one text-line result")
+    # TextRecResult is a dict. Its JSON form wraps the same fields in "res".
+    result = predictions[0].get("res", predictions[0])
+    if not isinstance(result, dict) or not isinstance(result.get("rec_text"), str):
+        raise ValueError("PaddleOCR result is missing rec_text")
+    score = result.get("rec_score")
+    try:
+        confidence = float(score) if score is not None else None
+    except (TypeError, ValueError, OverflowError):
+        confidence = None
+    return result["rec_text"].strip(), confidence
 
 
 def preprocess_for_paddle(image: Image.Image) -> Image.Image:
@@ -101,18 +67,13 @@ class PaddleOCRBackend:
         # Lazy model construction makes startup light; first use may download model files.
         self._model = TextRecognition(model_name="en_PP-OCRv5_mobile_rec")
 
-    def recognize(self, image: Any) -> OCRResult:
+    def recognize(self, image: Image.Image) -> OCRResult:
         start = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="sketch2gui-ocr-") as folder:
             path = Path(folder) / "text-line.png"
-            if isinstance(image, Image.Image):
-                source_image = image.copy()
-            else:
-                with Image.open(image) as opened:
-                    source_image = opened.copy()
-            prepared = preprocess_for_paddle(source_image) if self.use_preprocessing else source_image.convert("RGB")
+            prepared = preprocess_for_paddle(image) if self.use_preprocessing else image.convert("RGB")
             prepared.save(path)
             output = self._model.predict(input=str(path), batch_size=1)
-        text, score = _find_text_and_score(output)
-        return OCRResult(text=text.strip(), confidence=score,
+        text, score = _read_prediction(output)
+        return OCRResult(text=text, confidence=score,
                          duration_ms=(time.perf_counter() - start) * 1000)
