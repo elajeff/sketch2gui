@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog
 
 from PIL import Image, ImageTk
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from sketch2gui.sample_images import write_labeled_sample
 
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 
@@ -164,23 +168,9 @@ class CropWindow:
             if not image_out.exists() and not text_out.exists():
                 break
             index += 1
-        created_paths: list[Path] = []
         try:
-            # Exclusive creation prevents overwriting an existing sample if another
-            # process creates the same pair after the filename check above.
-            with image_out.open("xb") as image_file:
-                created_paths.append(image_out)
-                self.image.crop(box).save(image_file, format="PNG")
-            with text_out.open("x", encoding="utf-8") as text_file:
-                created_paths.append(text_out)
-                text_file.write(truth)
-        except Exception as exc:
-            # Keep the image and its ground-truth label as an all-or-nothing pair.
-            for created_path in reversed(created_paths):
-                try:
-                    created_path.unlink(missing_ok=True)
-                except OSError:
-                    pass
+            write_labeled_sample(self.image.crop(box), image_out, truth)
+        except (OSError, ValueError) as exc:
             messagebox.showerror(
                 "Could not save crop",
                 f"Could not save the labeled crop:\n{exc}",

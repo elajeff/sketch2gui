@@ -2,9 +2,13 @@
 from __future__ import annotations
 
 import math
-from typing import Iterable
+from pathlib import Path
+from typing import TYPE_CHECKING, Iterable
 
 from .models import Stroke
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 
 def ink_bounds(strokes: Iterable[Stroke]) -> tuple[float, float, float, float] | None:
@@ -78,3 +82,23 @@ def render_strokes(
         stroke_list, size=(width, height), origin=(left, top), padding=padding,
         scale=actual_scale, line_width=max(1, int(round(2.0 * actual_scale))),
     )
+
+
+def write_labeled_sample(image: Image.Image, target: Path, truth: str) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    truth_path = target.with_suffix(".txt")
+    created = []
+    try:
+        with target.open("xb") as image_file:
+            created.append(target)
+            image.save(image_file, format="PNG")
+        with truth_path.open("x", encoding="utf-8") as truth_file:
+            created.append(truth_path)
+            truth_file.write(truth)
+    except Exception as exc:
+        for path in reversed(created):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as cleanup_error:
+                exc.add_note(f"Could not remove {path}: {cleanup_error}")
+        raise
