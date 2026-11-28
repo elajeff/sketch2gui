@@ -23,7 +23,7 @@ from ..geometry import recognize_sketch
 from ..models import (
     DesignDocument, UIElement, Stroke, preserve_manual_edits, new_id, clamp,
     SUPPORTED_ELEMENT_TYPES, MAX_PROJECT_STROKES, MAX_PROJECT_ELEMENTS,
-    MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS,
+    MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS, normalize_chart_values, resized_table,
 )
 from ..ocr import load_backend
 from ..sample_images import render_strokes
@@ -681,14 +681,12 @@ class MainWindow(QMainWindow):
         if element is None:
             return
 
-        normalized_value = value
-        new_bounds = None
-        new_table = None
         try:
             if field == "element_type":
-                normalized_value = str(value)
-                if normalized_value not in SUPPORTED_ELEMENT_TYPES:
+                if not isinstance(value, str) or value not in SUPPORTED_ELEMENT_TYPES or value == element.element_type:
                     return
+                self._snapshot()
+                element.set_type(value)
             elif field in ("x", "y", "width", "height"):
                 requested = float(value)
                 if not math.isfinite(requested):
@@ -708,53 +706,34 @@ class MainWindow(QMainWindow):
                     width = clamp(requested, 8.0, max(8.0, canvas_width - x))
                 else:
                     height = clamp(requested, 8.0, max(8.0, canvas_height - y))
-                new_bounds = (x, y, width, height)
-                old_bounds = (element.x, element.y, element.width, element.height)
-                if new_bounds == old_bounds:
-                    self.properties.set_element(element)
-                    return
+                updates = dict(x=x, y=y, width=width, height=height)
             elif field in ("text", "placeholder"):
-                normalized_value = str(value)
+                updates = {field: str(value)}
             elif field == "chart_values":
                 if element.element_type != "chart":
                     return
-                normalized_value = [float(item) for item in value]
+                updates = {field: normalize_chart_values(value)}
             elif field in ("table_rows", "table_columns"):
                 if element.element_type != "table":
                     return
-                size = int(value)
-                rows = size if field == "table_rows" else element.table_rows
-                columns = size if field == "table_columns" else element.table_columns
-                old_cells = element.table_cells
-                new_cells = [
-                    [str(old_cells[r][c]) if r < len(old_cells) and c < len(old_cells[r]) else ""
-                     for c in range(columns)]
-                    for r in range(rows)
-                ]
-                new_table = (rows, columns, new_cells)
-                current = (element.table_rows, element.table_columns, element.table_cells)
-                if new_table == current:
-                    return
+                rows, columns, cells = resized_table(
+                    value if field == "table_rows" else element.table_rows,
+                    value if field == "table_columns" else element.table_columns,
+                    element.table_cells,
+                )
+                updates = dict(table_rows=rows, table_columns=columns, table_cells=cells)
+            else:
+                return
         except (TypeError, ValueError, OverflowError):
             return
 
-        current_value = getattr(element, field, None)
-        if field not in ("x", "y", "width", "height", "table_rows", "table_columns") and current_value == normalized_value:
-            return
-
-        # Do not create no-op/invalid history entries. Snapshot immediately before mutation.
-        self._snapshot()
-        if field == "element_type":
-            element.set_type(normalized_value)
-        elif field in ("x", "y", "width", "height"):
-            element.x, element.y, element.width, element.height = new_bounds
-        elif field in ("text", "placeholder", "chart_values"):
-            setattr(element, field, normalized_value)
-        elif field in ("table_rows", "table_columns"):
-            element.table_rows, element.table_columns, element.table_cells = new_table
-
-        # set_type already confirms type changes; other edits use the same helper.
         if field != "element_type":
+            if all(getattr(element, name) == new_value for name, new_value in updates.items()):
+                self.properties.set_element(element)
+                return
+            self._snapshot()
+            for name, new_value in updates.items():
+                setattr(element, name, new_value)
             element.mark_user_modified()
         self._refresh_all()
         self.properties.set_element(element)

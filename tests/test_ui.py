@@ -759,6 +759,18 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertIn("QTableWidget(2, 2, self)", self.window.code_editor.toPlainText())
         self.assertIn("QTableWidgetItem('Name')", self.window.code_editor.toPlainText())
 
+    def test_property_edits_follow_the_model_limits(self):
+        table = UIElement("table", 10, 10, 220, 120, table_cells=[["Keep me"]])
+        self.window.add_created_element(table)
+        history_length = len(self.window._undo_stack)
+        self.window.change_element_property("unknown_field", "no edit")
+        self.assertEqual(len(self.window._undo_stack), history_length)
+
+        self.window.change_element_property("table_rows", 0)
+        reopened = DesignDocument.from_dict(self.window.document.to_dict())
+        self.assertEqual(table.table_cells, [["Keep me", "", ""]])
+        self.assertEqual(reopened.element(table.element_id), table)
+
     def test_long_table_edit_matches_the_saved_cell(self):
         table = UIElement("table", 10, 10, 220, 120)
         self.window.add_created_element(table)
