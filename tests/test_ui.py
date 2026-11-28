@@ -735,6 +735,20 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertTrue(self.window.document.elements[0].needs_review)
         self.assertEqual(self.window.review_button.text(), "1 to review")
 
+    def test_canvas_selects_button_in_front_of_later_panel(self):
+        button = UIElement("button", 40, 40, 100, 40)
+        panel = UIElement("panel", 20, 20, 200, 160)
+        self.window.document.elements = [button, panel]
+        self.window._refresh_all()
+        self.window.show()
+        self.app.processEvents()
+        canvas = self.window.canvas
+        canvas.set_tool("select")
+        scale, x, y = canvas._canvas_transform()
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton,
+                         pos=QPoint(round(x + 90 * scale), round(y + 60 * scale)))
+        self.assertEqual(self.window.selected_id, button.element_id)
+
     def test_canvas_click_selects_but_drag_inside_component_draws(self):
         self.window.resize(1280, 800)
         self.window.show()
