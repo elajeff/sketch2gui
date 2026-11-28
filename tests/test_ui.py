@@ -146,6 +146,26 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.undo_button.click()
         self.assertEqual(len(self.window.document.elements), 1)
 
+    def test_recognized_component_can_be_deleted_with_its_strokes(self):
+        stroke = Stroke([(20, 30), (180, 30)])
+        self.window.document.strokes = [stroke]
+        self.element.source_stroke_ids = [stroke.stroke_id]
+        self.window.select_element(self.element.element_id)
+
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.No):
+            self.window.delete_button.click()
+        self.assertEqual(self.window.document.strokes, [stroke])
+        self.window.undo()
+        self.window.select_element(self.element.element_id)
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            self.window.delete_button.click()
+        self.assertEqual(self.window.document.elements, [])
+        self.assertEqual(self.window.document.strokes, [])
+        self.assertNotIn("_sketch_strokes", self.window.code_editor.toPlainText())
+        self.window.undo()
+        self.assertEqual(self.window.document.strokes, [stroke])
+        self.assertEqual(len(self.window.document.elements), 1)
+
     def test_save_open_and_export_file_actions_preserve_the_design(self):
         self.window.document.strokes = [Stroke([(10, 15), (25, 30)], stroke_id="original-stroke")]
         self.window.document.elements = [UIElement(
