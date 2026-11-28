@@ -23,10 +23,21 @@ class ModelTests(unittest.TestCase):
                                   name="Test project")
         loaded = DesignDocument.from_dict(document.to_dict())
         self.assertEqual(loaded.name, "Test project")
-        self.assertEqual(loaded.strokes[0].points, [(1.0, 2.0), (3.0, 4.0)])
+        self.assertEqual(loaded.strokes[0].points, ((1.0, 2.0), (3.0, 4.0)))
         self.assertEqual(loaded.elements[0].element_type, "search_field")
         self.assertEqual(loaded.elements[0].placeholder, "Search...")
         self.assertTrue(loaded.elements[0].needs_review)
+
+    def test_snapshot_can_share_immutable_strokes(self):
+        points = [(1, 2), (3, 4)]
+        stroke = Stroke(points)
+        sketch = DesignDocument(strokes=[stroke])
+        before = sketch.snapshot()
+        points.append((5, 6))
+        sketch.strokes.clear()
+        with self.assertRaises(AttributeError):
+            stroke.points += ((5, 6),)
+        self.assertEqual(before.strokes[0].points, ((1, 2), (3, 4)))
 
     def test_changing_component_type_initializes_table_cells(self):
         element = UIElement("panel", 10, 20, 180, 90)
