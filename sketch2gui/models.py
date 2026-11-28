@@ -165,7 +165,7 @@ class UIElement:
         self.confidence = 1.0
         self.alternatives = []
 
-    def set_type(self, element_type: str, *, user_confirmed: bool = True) -> None:
+    def set_type(self, element_type: str) -> None:
         if element_type not in SUPPORTED_ELEMENT_TYPES:
             raise ValueError(f"Unsupported component type: {element_type}")
         previous_type = self.element_type
@@ -179,8 +179,7 @@ class UIElement:
         self.element_type = element_type
         if not self.placeholder and element_type in DEFAULT_PLACEHOLDER:
             self.placeholder = self.text or DEFAULT_PLACEHOLDER[element_type]
-        if user_confirmed:
-            self.mark_user_modified()
+        self.mark_user_modified()
 
     def to_dict(self) -> dict[str, Any]:
         return {
