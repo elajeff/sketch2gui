@@ -75,7 +75,7 @@ def generate_python(document: DesignDocument, class_name: str = "GeneratedWindow
         ("table", ("QTableWidget", "QTableWidgetItem")),
         ("panel", ("QFrame",)),
         ("line", ("QFrame",)),
-        ("radio_button", ("QRadioButton",)),
+        ("radio_button", ("QRadioButton", "QButtonGroup")),
     ):
         if element_type in element_types:
             for name in names:
@@ -141,8 +141,25 @@ def generate_python(document: DesignDocument, class_name: str = "GeneratedWindow
         ])
 
     widget_initialization: list[str] = []
+    panels = sorted(
+        (element for element in document.elements if element.element_type == "panel"),
+        key=lambda panel: panel.width * panel.height,
+    )
+    radio_groups: dict[str | None, str] = {}
     for index, element in enumerate(document.ordered_elements(), start=1):
         widget_initialization.extend(_element_code(element, index))
+        if element.element_type == "radio_button":
+            panel_id = next(
+                (panel.element_id for panel in panels
+                 if panel.x <= element.x and element.x + element.width <= panel.x + panel.width
+                 and panel.y <= element.y and element.y + element.height <= panel.y + panel.height),
+                None,
+            )
+            if panel_id not in radio_groups:
+                group = f"radio_group_{len(radio_groups) + 1}"
+                radio_groups[panel_id] = group
+                widget_initialization.append(f"        {group} = QButtonGroup(self)")
+            widget_initialization.append(f"        {radio_groups[panel_id]}.addButton(widget_{index})")
 
     class_lines = [
         f"class {class_name}(QWidget):",
@@ -150,7 +167,7 @@ def generate_python(document: DesignDocument, class_name: str = "GeneratedWindow
         "        super().__init__()",
         f"        self.setWindowTitle({document.name!r})",
         f"        self.resize({document.width}, {document.height})",
-        "        self.setMinimumSize(240, 180)",
+        f"        self.setMinimumSize({min(document.width, 240)}, {min(document.height, 180)})",
     ]
     if has_strokes:
         class_lines.extend(_format_stroke_assignment(visible_strokes))
