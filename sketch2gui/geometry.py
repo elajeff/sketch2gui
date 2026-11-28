@@ -8,6 +8,7 @@ from typing import Any
 from .models import DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, overlap_ratio
 
 OCRCallable = Callable[[Any], Any]
+BoundedStroke = tuple[Stroke, tuple[float, float, float, float]]
 # Pairing every line with every other line becomes expensive on dense sketches.
 MAX_LINE_STROKES = 120
 
@@ -134,13 +135,11 @@ def _distinct_coordinates(values: list[float], tolerance: float) -> list[float]:
     return centers
 
 
-def _split_by_direction(strokes: list[Stroke], excluded_ids: set[str] = frozenset()) -> tuple[list, list]:
+def _split_by_direction(strokes: list[Stroke]) -> tuple[list[BoundedStroke], list[BoundedStroke]]:
     """Return the horizontal and vertical line strokes, each paired with its bounds."""
     horizontal: list[tuple[Stroke, tuple[float, float, float, float]]] = []
     vertical: list[tuple[Stroke, tuple[float, float, float, float]]] = []
     for stroke in strokes:
-        if stroke.stroke_id in excluded_ids:
-            continue
         kind = _axis_line_kind(stroke)
         if kind == "horizontal":
             horizontal.append((stroke, stroke_bounds(stroke)))
@@ -159,16 +158,14 @@ def _largest_without_overlap(candidates: list[tuple[UIElement, set[str]]], max_o
     return [element for element, _ in accepted], set().union(*(ids for _, ids in accepted))
 
 
-def _detect_multistroke_tables(strokes: list[Stroke]) -> tuple[list[UIElement], set[str]]:
+def _detect_multistroke_tables(
+    strokes: list[Stroke], horizontal: list[BoundedStroke], vertical: list[BoundedStroke],
+) -> tuple[list[UIElement], set[str]]:
     """Recognize a simple table drawn as separate horizontal/vertical strokes.
 
     Requires a rectangular pair of horizontal edges, matching vertical sides,
     and at least one internal row/column divider. This stays geometry-based.
     """
-    horizontal, vertical = _split_by_direction(strokes)
-    if len(horizontal) + len(vertical) > MAX_LINE_STROKES:
-        return [], set()
-
     candidates: list[tuple[UIElement, set[str]]] = []
     for i, (_first, a) in enumerate(horizontal):
         for _second, b in horizontal[i + 1:]:
@@ -381,12 +378,10 @@ def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list
     return [group for group in groups if len(group) >= 2]
 
 
-def _detect_multistroke_rectangles(strokes: list[Stroke], excluded_ids: set[str]) -> tuple[list[UIElement], set[str]]:
+def _detect_multistroke_rectangles(
+    horizontal: list[BoundedStroke], vertical: list[BoundedStroke],
+) -> tuple[list[UIElement], set[str]]:
     """Group four separate axis-aligned strokes into a low-confidence box candidate."""
-    horizontal, vertical = _split_by_direction(strokes, excluded_ids)
-    if len(horizontal) + len(vertical) > MAX_LINE_STROKES:
-        return [], set()
-
     candidates = []
     for index, (top_stroke, top_box) in enumerate(horizontal):
         top_y = (top_box[1] + top_box[3]) / 2
@@ -514,6 +509,9 @@ def _loose_shapes(shape_strokes: list, used_strokes: set[str]) -> list[UIElement
             continue
         x1, y1, x2, y2 = bounds
         if shape == "line":
+            width, height = x2 - x1, y2 - y1
+            if min(width, height) > max(4.0, max(width, height) * 0.10):
+                continue
             elements.append(UIElement("line", x1, y1, max(8, x2-x1), max(8, y2-y1), confidence=confidence,
                                        alternatives=["panel"], source_stroke_ids=[stroke.stroke_id]))
         elif shape == "ellipse":
@@ -524,7 +522,10 @@ def _loose_shapes(shape_strokes: list, used_strokes: set[str]) -> list[UIElement
     return elements
 
 
-def recognize_sketch(document: DesignDocument, ocr: OCRCallable | None = None) -> list[UIElement]:
+def recognize_sketch(
+    document: DesignDocument, ocr: OCRCallable | None = None, *,
+    on_grouping_skipped: Callable[[], None] | None = None,
+) -> list[UIElement]:
     """Convert freehand strokes into candidate GUI elements, with honest uncertainty."""
     strokes = document.strokes
     shape_strokes: list[tuple[Stroke, str, float, tuple[float, float, float, float]]] = []
@@ -535,10 +536,20 @@ def recognize_sketch(document: DesignDocument, ocr: OCRCallable | None = None) -
 
     rectangles = [item for item in shape_strokes if item[1] == "rectangle"]
     rectangle_ids = {item[0].stroke_id for item in rectangles}
-    table_elements, table_stroke_ids = _detect_multistroke_tables(strokes)
-    box_elements, box_stroke_ids = _detect_multistroke_rectangles(strokes, table_stroke_ids)
-    elements: list[UIElement] = [*table_elements, *box_elements]
-    used_strokes: set[str] = set(table_stroke_ids) | set(box_stroke_ids)
+    elements: list[UIElement] = []
+    used_strokes: set[str] = set()
+    horizontal, vertical = _split_by_direction(strokes)
+    if len(horizontal) + len(vertical) <= MAX_LINE_STROKES:
+        tables, table_ids = _detect_multistroke_tables(strokes, horizontal, vertical)
+        boxes, box_ids = _detect_multistroke_rectangles(
+            [entry for entry in horizontal if entry[0].stroke_id not in table_ids],
+            [entry for entry in vertical if entry[0].stroke_id not in table_ids],
+        )
+        elements.extend(tables)
+        elements.extend(boxes)
+        used_strokes.update(table_ids | box_ids)
+    elif on_grouping_skipped is not None:
+        on_grouping_skipped()
 
     for shape_stroke, _shape, shape_conf, bounds in sorted(rectangles, key=lambda item: ((item[3][2]-item[3][0])*(item[3][3]-item[3][1])), reverse=True):
         if shape_stroke.stroke_id in used_strokes:
