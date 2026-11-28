@@ -190,12 +190,6 @@ class PreviewSurface(QWidget):
         self._stroke_layer.update()
         self.update()
 
-    def set_selected(self, selected_id: str | None) -> None:
-        # Selection must not rebuild controls: doing so would interrupt inline text editing.
-        self.selected_id = selected_id
-        self.overlay.update()
-        self.update()
-
     def set_selected_many(self, element_ids, primary: str | None = None) -> None:
         self.selected_ids = set(element_ids or ())
         self.selected_id = primary if primary in self.selected_ids else next(iter(self.selected_ids), None)
