@@ -16,6 +16,31 @@ from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, DesignDocument, Stroke, 
 
 
 class CodeGenerationTests(unittest.TestCase):
+    def test_export_keeps_a_small_canvas_and_separate_radio_groups(self):
+        app = QApplication.instance() or QApplication([])
+        document = DesignDocument(width=200, height=200, elements=[
+            UIElement("panel", 5, 5, 190, 70),
+            UIElement("panel", 5, 90, 190, 70),
+            UIElement("radio_button", 20, 10, 100, 20, text="First"),
+            UIElement("radio_button", 20, 35, 100, 20, text="Second"),
+            UIElement("radio_button", 20, 95, 100, 20, text="Third"),
+        ])
+        namespace = {}
+        exec(compile(generate_python(document), "generated.py", "exec"), namespace)
+        window = namespace["GeneratedWindow"]()
+        try:
+            self.assertEqual(window.width(), document.width)
+            first, second, third = window.findChildren(QRadioButton)
+            first.setChecked(True)
+            third.setChecked(True)
+            self.assertTrue(first.isChecked())
+            second.setChecked(True)
+            self.assertFalse(first.isChecked())
+            self.assertTrue(third.isChecked())
+        finally:
+            window.deleteLater()
+            app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
     def test_empty_document_generates_valid_standalone_source(self):
         source = generate_python(DesignDocument())
         ast.parse(source)
