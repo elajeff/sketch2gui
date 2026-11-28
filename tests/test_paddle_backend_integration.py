@@ -25,7 +25,7 @@ class PaddleBackendIntegrationTests(unittest.TestCase):
                     observed["mode"] = prepared.mode
                     observed["colors"] = set(prepared.convert("RGB").tobytes())
                     observed["size"] = prepared.size
-                return [{"res": {"rec_text": "Search", "rec_score": 0.82}}]
+                return [{"input_path": input, "rec_text": "Search", "rec_score": 0.82}]
 
         fake_module = types.ModuleType("paddleocr")
         fake_module.TextRecognition = FakeTextRecognition
