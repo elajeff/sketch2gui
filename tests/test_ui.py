@@ -659,6 +659,29 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(len({item.element_id for item in self.window.document.elements}), len(self.window.document.elements))
         self.assertNotEqual(self.window.document.elements[-1].element_id, first.element_id)
 
+    def test_center_alignment_makes_no_edits_when_a_component_does_not_fit(self):
+        anchor = UIElement("button", 0, 0, 30, 30)
+        wide = UIElement("button", 100, 100, 200, 150)
+        small = UIElement("button", 60, 60, 20, 20)
+        self.window.document.elements = [small, wide, anchor]
+        self.window.select_element(small.element_id)
+        self.window.toggle_selected_element(wide.element_id)
+        self.window.toggle_selected_element(anchor.element_id)
+        for mode in ("center_x", "center_y"):
+            with self.subTest(mode=mode):
+                self.window.align_combo.setCurrentIndex(self.window.align_combo.findData(mode))
+                self.window.align_selected_elements()
+                self.assertEqual((small.x, small.y, wide.x, wide.y), (60, 60, 100, 100))
+                self.assertFalse(self.window._undo_stack)
+                self.assertIn("does not fit", self.window.statusBar().currentMessage())
+
+    def test_clamped_property_displays_the_actual_position(self):
+        button = UIElement("button", 700, 10, 100, 40)
+        self.window.add_created_element(button)
+        self.window.properties.x_spin.setValue(900)
+        self.assertEqual(button.x, 700)
+        self.assertEqual(self.window.properties.x_spin.value(), 700)
+
     def test_no_op_alignment_preserves_redo_history(self):
         first = UIElement("button", 20, 30, 100, 40, text="One", confirmed=True, user_modified=True)
         second = UIElement("button", 20, 100, 100, 40, text="Two", confirmed=True, user_modified=True)

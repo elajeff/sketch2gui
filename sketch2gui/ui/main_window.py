@@ -492,8 +492,14 @@ class MainWindow(QMainWindow):
                 y = anchor.y + (anchor.height - element.height) / 2
             elif mode == "bottom":
                 y = anchor.y + anchor.height - element.height
-            x = clamp(x, 0.0, max(0.0, self.document.width - element.width))
-            y = clamp(y, 0.0, max(0.0, self.document.height - element.height))
+            if not (
+                0 <= x <= self.document.width - element.width
+                and 0 <= y <= self.document.height - element.height
+            ):
+                self.statusBar().showMessage(
+                    "The selection does not fit at that alignment. Move the anchor inward and try again.", 5000
+                )
+                return
             if (x, y) != (element.x, element.y):
                 changes.append((element, x, y))
 
@@ -683,6 +689,7 @@ class MainWindow(QMainWindow):
                 new_bounds = (x, y, width, height)
                 old_bounds = (element.x, element.y, element.width, element.height)
                 if new_bounds == old_bounds:
+                    self.properties.set_element(element)
                     return
             elif field in ("text", "placeholder"):
                 normalized_value = str(value)
