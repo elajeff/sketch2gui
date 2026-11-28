@@ -146,7 +146,7 @@ class PreviewSurface(QWidget):
                     )
                 )
             self._widgets.append(widget)
-        self._relayout()
+        self.update_geometry()
 
     def update_strokes(self) -> None:
         """Redraw original ink without rebuilding the interactive component widgets."""
@@ -158,9 +158,6 @@ class PreviewSurface(QWidget):
             if widget.property("element_id") == element.element_id:
                 self._set_widget_text(widget, element)
                 break
-
-    def update_geometry(self) -> None:
-        self._relayout()
 
     def set_selected_many(self, element_ids, primary: str | None = None) -> None:
         self.selected_ids = set(element_ids or ())
@@ -238,7 +235,7 @@ class PreviewSurface(QWidget):
         offset_y = max(0, (self.height() - rendered_h) // 2)
         return scale, offset_x, offset_y, rendered_w, rendered_h
 
-    def _relayout(self) -> None:
+    def update_geometry(self) -> None:
         scale, offset_x, offset_y, _, _ = self._preview_transform()
         widgets = {widget.property("element_id"): widget for widget in self._widgets}
         for element in self.document.ordered_elements():
@@ -265,7 +262,7 @@ class PreviewSurface(QWidget):
         self.update()
 
     def resizeEvent(self, event):
-        self._relayout()
+        self.update_geometry()
         super().resizeEvent(event)
 
     def _finish_inline_edit(self, widget: QLineEdit) -> None:
