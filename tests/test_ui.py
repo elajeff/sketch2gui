@@ -327,6 +327,11 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.add_stroke(stroke)
         self.assertEqual(self.window.preview.document.strokes, [stroke])
         self.assertIn("self._sketch_strokes", self.window.code_editor.toPlainText())
+        self.assertTrue(self.window.undo_button.isEnabled())
+        self.window.undo_button.click()
+        self.assertTrue(self.window.redo_button.isEnabled())
+        self.window.add_stroke(stroke)
+        self.assertFalse(self.window.redo_button.isEnabled())
 
     def test_freehand_release_without_intermediate_mouse_move_updates_generated_code(self):
         self.window.document.elements = []
@@ -386,7 +391,7 @@ class MainWindowEditingTests(unittest.TestCase):
             self.assertFalse(image_path.exists())
             self.assertFalse(image_path.with_suffix(".txt").exists())
 
-    def test_recognition_busy_state_disables_review_button(self):
+    def test_recognition_disables_review_and_save_controls(self):
         self.window.document.elements = [
             UIElement("button", 20, 30, 120, 40, confidence=0.4)
         ]
@@ -395,10 +400,14 @@ class MainWindowEditingTests(unittest.TestCase):
 
         self.window._set_recognition_busy(True)
         self.assertFalse(self.window.review_button.isEnabled())
+        self.assertFalse(self.window.save_as_button.isEnabled())
+        self.assertFalse(self.window.save_action.isEnabled())
+        self.assertFalse(self.window.save_as_action.isEnabled())
 
         self.window._set_recognition_busy(False)
         self.window._refresh_all()
         self.assertTrue(self.window.review_button.isEnabled())
+        self.assertTrue(self.window.save_as_action.isEnabled())
 
     def test_freehand_art_is_visible_in_preview(self):
         self.window.document.elements = []
@@ -764,6 +773,17 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(item.text(), text)
         self.assertEqual(table.table_cells[0][0], text)
         self.assertIn(f"QTableWidgetItem({text!r})", self.window.code_editor.toPlainText())
+
+    def test_table_cell_edit_updates_review_controls(self):
+        table = UIElement("table", 10, 10, 220, 120, confidence=0.4)
+        self.window.document.elements = [table]
+        self.window._refresh_all()
+        self.window.select_element(table.element_id)
+        self.window.preview.findChild(QTableWidget).item(0, 0).setText("Name")
+
+        self.assertFalse(self.window.review_button.isEnabled())
+        self.assertEqual(self.window.review_button.text(), "0 to review")
+        self.assertEqual(self.window.properties.confidence_label.text(), "Confirmed by you")
 
     def test_interpret_button_turns_canvas_strokes_into_reviewable_suggestions(self):
         self.window.document.elements = []
