@@ -457,7 +457,8 @@ class MainWindow(QMainWindow):
         self._snapshot()
         element.x, element.y, element.width, element.height = x, y, width, height
         element.mark_user_modified()
-        self._refresh_all()
+        self.preview.update_geometry()
+        self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Component position or size updated.", 2200)
 
     def duplicate_selected_elements(self):
@@ -529,7 +530,8 @@ class MainWindow(QMainWindow):
         for element, x, y in changes:
             element.x, element.y = x, y
             element.mark_user_modified()
-        self._refresh_all()
+        self.preview.update_geometry()
+        self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Selected components aligned.", 2200)
 
     def update_table_cell(self, element_id: str, row: int, column: int, value: str):
@@ -756,8 +758,14 @@ class MainWindow(QMainWindow):
         # set_type already confirms type changes; other edits use the same helper.
         if field != "element_type":
             element.mark_user_modified()
-        self._refresh_all()
-        self.properties.set_element(element)
+        if field in ("x", "y", "width", "height"):
+            self.preview.update_geometry()
+            self._refresh_all(rebuild_preview=False)
+        elif field in ("text", "placeholder"):
+            self.preview.update_text(element)
+            self._refresh_all(rebuild_preview=False)
+        else:
+            self._refresh_all()
         self.statusBar().showMessage("Component updated · preview and code synchronized.", 2200)
 
 
@@ -927,10 +935,11 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             QMessageBox.critical(self, "Could not save sample", str(exc))
 
-    def _refresh_all(self):
+    def _refresh_all(self, *, rebuild_preview: bool = True):
         """Refresh the document views, then update shared selection state once."""
         self.canvas.set_document(self.document)
-        self.preview.set_design(self.document, self.selected_id)
+        if rebuild_preview:
+            self.preview.set_design(self.document, self.selected_id)
         self._refresh_code()
         self._refresh_edit_controls()
         self._refresh_selection_ui()
