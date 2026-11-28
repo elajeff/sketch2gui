@@ -26,7 +26,7 @@ from ..models import (
     MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS,
 )
 from ..ocr import load_backend
-from ..sample_images import render_strokes
+from ..sample_images import render_strokes, write_labeled_sample
 from .canvas import DRAW_TOOL_NAMES, DrawingCanvas
 from .preview import PreviewSurface
 from .properties import PropertiesPanel
@@ -905,29 +905,11 @@ class MainWindow(QMainWindow):
         try:
             image = render_strokes(self.document.strokes)
             target = Path(path)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            truth_target = target.with_suffix(".txt")
-            if target.exists() or truth_target.exists():
-                raise FileExistsError("The image or label already exists. Choose a new filename to preserve the existing sample.")
-            image_created = False
-            truth_created = False
-            try:
-                with target.open("xb") as image_file:
-                    image_created = True
-                    image.save(image_file, format="PNG")
-                with truth_target.open("x", encoding="utf-8") as truth_file:
-                    truth_created = True
-                    truth_file.write(truth.strip())
-            except Exception:
-                # Remove only the paired files created by this operation; existing
-                # samples are never overwritten or removed on an error.
-                if truth_created:
-                    truth_target.unlink(missing_ok=True)
-                if image_created:
-                    target.unlink(missing_ok=True)
-                raise
+            write_labeled_sample(image, target, truth.strip())
             QMessageBox.information(self, "Sample saved", f"Saved image and expected text:\n{target}\n{target.with_suffix('.txt')}\n\nCollect the same set of samples before comparing OCR engines.")
-        except Exception as exc:
+        except FileExistsError:
+            QMessageBox.critical(self, "Could not save sample", "The image or label already exists. Choose a new filename.")
+        except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Could not save sample", str(exc))
 
     def _refresh_all(self):
