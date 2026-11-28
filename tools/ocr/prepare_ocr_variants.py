@@ -10,36 +10,16 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 import shutil
+import sys
 
 from PIL import Image, ImageFilter, ImageOps
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from sketch2gui.ocr.preprocessing import binary_image, crop_and_pad
+
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".bmp", ".webp"}
 VARIANTS = ("tight_pad", "thicker_ink", "binary")
-
-
-def ink_bbox(image: Image.Image, threshold: int = 245):
-    """Find foreground bounds assuming dark drawing on a light background."""
-    gray = ImageOps.grayscale(image)
-    mask = gray.point(lambda value: 255 if value < threshold else 0)
-    return mask.getbbox()
-
-
-def crop_and_pad(image: Image.Image) -> Image.Image:
-    """Trim excess light margin around ink and add proportional white padding."""
-    rgb = image.convert("RGB")
-    bbox = ink_bbox(rgb)
-    if bbox is None:
-        # Do not destroy samples containing faint/non-dark content.
-        return rgb.copy()
-
-    left, top, right, bottom = bbox
-    cropped = rgb.crop((left, top, right, bottom))
-    width, height = cropped.size
-    pad_x = max(10, round(width * 0.12))
-    pad_y = max(10, round(height * 0.30))
-    canvas = Image.new("RGB", (width + 2 * pad_x, height + 2 * pad_y), "white")
-    canvas.paste(cropped, (pad_x, pad_y))
-    return canvas
 
 
 def main() -> int:
@@ -79,11 +59,10 @@ def main() -> int:
         padded = crop_and_pad(image)
         gray = ImageOps.grayscale(padded)
         thick = gray.filter(ImageFilter.MinFilter(3))
-        binary = gray.point(lambda value: 0 if value < 200 else 255)
         variant_images = {
             "tight_pad": padded,
             "thicker_ink": Image.merge("RGB", (thick, thick, thick)),
-            "binary": Image.merge("RGB", (binary, binary, binary)),
+            "binary": binary_image(padded),
         }
         for variant_name, variant_image in variant_images.items():
             output_dir = args.output / variant_name
