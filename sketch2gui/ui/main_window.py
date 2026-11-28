@@ -145,7 +145,6 @@ class MainWindow(QMainWindow):
         self._redo_stack: list[DesignDocument] = []
         self._history_limit = 60
         self._pending_before: DesignDocument | None = None
-        self._pending_elements: list[UIElement] = []
         self._pending_engine: str | None = None
         self._current_file: Path | None = None
         self._saved_state = self.document.snapshot()
@@ -587,9 +586,8 @@ class MainWindow(QMainWindow):
 
         engine = str(self.engine_combo.currentData())
         self._pending_before = self.document.snapshot()
-        self._pending_elements = copy.deepcopy(self.document.elements)
         self._pending_engine = engine
-        worker = InterpretWorker(copy.deepcopy(self.document), engine)
+        worker = InterpretWorker(self._pending_before, engine)
         worker.signals.finished.connect(self._interpret_finished)
         self._worker = worker
         self._set_recognition_busy(True)
@@ -603,12 +601,12 @@ class MainWindow(QMainWindow):
 
     def _interpret_finished(self, result, error, grouping_skipped):
         engine = self._pending_engine or "off"
+        before = self._pending_before
         self._worker = None
         self._pending_engine = None
+        self._pending_before = None
         self._set_recognition_busy(False)
         if result is None:
-            self._pending_elements = []
-            self._pending_before = None
             self._refresh_all()
             suggestion = (
                 "Switch OCR off to try geometry-only recognition."
@@ -619,10 +617,9 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Recognition failed; your sketch has been kept.", 5000)
             return
 
-        merged_elements = preserve_manual_edits(self._pending_elements, result)
+        assert before is not None
+        merged_elements = preserve_manual_edits(before.elements, result)
         if len(merged_elements) > MAX_PROJECT_ELEMENTS:
-            self._pending_before = None
-            self._pending_elements = []
             self._refresh_all()
             QMessageBox.warning(
                 self, "Too many components",
@@ -630,13 +627,10 @@ class MainWindow(QMainWindow):
                 "Your previous components and original sketch have been kept.",
             )
             return
-        if self._pending_before:
-            self._undo_stack.append(self._pending_before)
-            self._undo_stack = self._undo_stack[-self._history_limit:]
-            self._redo_stack.clear()
+        self._undo_stack.append(before)
+        self._undo_stack = self._undo_stack[-self._history_limit:]
+        self._redo_stack.clear()
         self.document.elements = merged_elements
-        self._pending_before = None
-        self._pending_elements = []
         self.selected_id = None
         self.selected_ids.clear()
         self._refresh_all()
