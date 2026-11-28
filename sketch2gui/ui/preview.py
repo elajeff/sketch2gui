@@ -25,6 +25,8 @@ def paint_chart(painter: QPainter, rect: QRectF, values: list[float]) -> None:
         painter.setPen(QColor("#64748B"))
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Add 2+ values in Properties")
         return
+    magnitude = max(abs(value) for value in values) or 1.0
+    values = [value / magnitude for value in values]
     low, high = min(values), max(values)
     span = high - low or 1.0
     points = [QPointF(left + (right - left) * index / (len(values) - 1),

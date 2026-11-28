@@ -15,6 +15,7 @@ The sketch was interpreted with OCR off. The search box was drawn with the Text 
 - Component tools for drawing a button, text field, label, table, chart and more directly, when you already know what you want.
 - Edit anything afterwards: change its type, label, placeholder, table cells or chart values, and move, resize, duplicate, align or multi-select it. Undo and redo work across edits.
 - Exports a standalone PySide6 window with real widgets, the table data, line charts and any freehand strokes kept as drawings.
+- Put radio buttons in separate panels to give each set of choices its own group in the exported window.
 - Saves and opens projects as JSON.
 
 ## How recognition works
