@@ -9,7 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, Signal
+from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QAction, QKeySequence, QFont, QTextCursor
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox,
@@ -33,6 +33,9 @@ from .properties import PropertiesPanel
 
 
 MAX_PROJECT_FILE_BYTES = 16 * 1024 * 1024
+# Batch source updates when rebuilding the code for dense ink can stall the editor.
+CODE_REFRESH_POINT_LIMIT = 10_000
+CODE_REFRESH_DELAY_MS = 150
 
 
 def _read_project_file(path: Path) -> dict:
@@ -120,23 +123,26 @@ class MainWindow(QMainWindow):
         self.document = DesignDocument()
         self.selected_id: str | None = None
         self.selected_ids: set[str] = set()
-        self._undo_stack: list[str] = []
-        self._redo_stack: list[str] = []
+        self._undo_stack: list[DesignDocument] = []
+        self._redo_stack: list[DesignDocument] = []
         self._history_limit = 60
-        self._pending_before: str | None = None
+        self._pending_before: DesignDocument | None = None
         self._pending_elements: list[UIElement] = []
         self._pending_engine: str | None = None
         self._current_file: Path | None = None
-        self._saved_state: str | None = None
+        self._saved_state = self.document.snapshot()
         self._busy = False
         self._pool = QThreadPool.globalInstance()
         self._worker: InterpretWorker | None = None
+        self._code_timer = QTimer(self)
+        self._code_timer.setSingleShot(True)
+        self._code_timer.setInterval(CODE_REFRESH_DELAY_MS)
+        self._code_timer.timeout.connect(self._update_code_editor)
 
         self._build_ui()
         self._build_actions()
         self._refresh_all()
         self.statusBar().showMessage("Draw a rough interface on the left, then choose Interpret sketch.")
-        self._saved_state = self._serialize()
 
     def _build_ui(self):
         root = QWidget()
@@ -313,11 +319,8 @@ class MainWindow(QMainWindow):
         delete_action.triggered.connect(self.delete_selected_element)
         self.addAction(delete_action)
 
-    def _serialize(self) -> str:
-        return json.dumps(self.document.to_dict(), ensure_ascii=False, sort_keys=True)
-
     def _has_unsaved_changes(self) -> bool:
-        return self._saved_state is not None and self._serialize() != self._saved_state
+        return self.document != self._saved_state
 
     def _update_title(self):
         name = self._current_file.name if self._current_file else "Untitled"
@@ -342,18 +345,16 @@ class MainWindow(QMainWindow):
         return answer == QMessageBox.StandardButton.Discard
 
     def _snapshot(self):
-        state = self._serialize()
-        if not self._undo_stack or self._undo_stack[-1] != state:
-            self._undo_stack.append(state)
+        if not self._undo_stack or self._undo_stack[-1] != self.document:
+            self._undo_stack.append(self.document.snapshot())
             self._undo_stack = self._undo_stack[-self._history_limit:]
         self._redo_stack.clear()
 
     def undo(self):
         if not self._undo_stack or self._busy:
             return
-        self._redo_stack.append(self._serialize())
-        state = self._undo_stack.pop()
-        self.document = DesignDocument.from_dict(json.loads(state))
+        self._redo_stack.append(self.document)
+        self.document = self._undo_stack.pop()
         self.selected_id = None
         self.selected_ids.clear()
         self._refresh_all()
@@ -362,9 +363,8 @@ class MainWindow(QMainWindow):
     def redo(self):
         if not self._redo_stack or self._busy:
             return
-        self._undo_stack.append(self._serialize())
-        state = self._redo_stack.pop()
-        self.document = DesignDocument.from_dict(json.loads(state))
+        self._undo_stack.append(self.document)
+        self.document = self._redo_stack.pop()
         self.selected_id = None
         self.selected_ids.clear()
         self._refresh_all()
@@ -560,7 +560,7 @@ class MainWindow(QMainWindow):
             return
 
         engine = str(self.engine_combo.currentData())
-        self._pending_before = self._serialize()
+        self._pending_before = self.document.snapshot()
         self._pending_elements = copy.deepcopy(self.document.elements)
         self._pending_engine = engine
         worker = InterpretWorker(copy.deepcopy(self.document), engine)
@@ -799,7 +799,7 @@ class MainWindow(QMainWindow):
             return False
         self._current_file = target
         self._refresh_code()
-        self._saved_state = self._serialize()
+        self._saved_state = self.document.snapshot()
         self._update_title()
         self.statusBar().showMessage(f"Saved project to {target}", 4000)
         return True
@@ -820,7 +820,7 @@ class MainWindow(QMainWindow):
         self._undo_stack.clear()
         self._redo_stack.clear()
         self.document = new_document
-        self._saved_state = self._serialize()
+        self._saved_state = self.document.snapshot()
         self._current_file = Path(path)
         self.selected_id = None
         self.selected_ids.clear()
@@ -895,8 +895,14 @@ class MainWindow(QMainWindow):
 
 
     def _refresh_code(self):
-        """Update the title, then preserve editor view state while generated source changes."""
         self._update_title()
+        if sum(len(stroke.points) for stroke in self.document.strokes) >= CODE_REFRESH_POINT_LIMIT:
+            self._code_timer.start()
+            return
+        self._code_timer.stop()
+        self._update_code_editor()
+
+    def _update_code_editor(self):
         editor = self.code_editor
         generated = generate_python(self.document)
         if editor.toPlainText() == generated:
