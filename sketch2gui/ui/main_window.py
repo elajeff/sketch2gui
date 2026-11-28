@@ -320,14 +320,14 @@ class MainWindow(QMainWindow):
         redo_action.setShortcut(QKeySequence.StandardKey.Redo)
         redo_action.triggered.connect(self.redo)
         self.addAction(redo_action)
-        save_action = QAction("Save project", self)
-        save_action.setShortcut(QKeySequence.StandardKey.Save)
-        save_action.triggered.connect(self.save_project)
-        self.addAction(save_action)
-        save_as_action = QAction("Save project as", self)
-        save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
-        save_as_action.triggered.connect(self.save_project_as)
-        self.addAction(save_as_action)
+        self.save_action = QAction("Save project", self)
+        self.save_action.setShortcut(QKeySequence.StandardKey.Save)
+        self.save_action.triggered.connect(self.save_project)
+        self.addAction(self.save_action)
+        self.save_as_action = QAction("Save project as", self)
+        self.save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
+        self.save_as_action.triggered.connect(self.save_project_as)
+        self.addAction(self.save_as_action)
         open_action = QAction("Open project", self)
         open_action.setShortcut(QKeySequence.StandardKey.Open)
         open_action.triggered.connect(self.open_project)
@@ -406,6 +406,7 @@ class MainWindow(QMainWindow):
         self.canvas.set_document(self.document)
         self.preview.update_strokes()
         self._refresh_code()
+        self._refresh_edit_controls()
         self.statusBar().showMessage(
             f"Captured stroke · {len(self.document.strokes)} total. Interpret when you're ready.", 2500
         )
@@ -545,8 +546,8 @@ class MainWindow(QMainWindow):
         element.mark_user_modified()
         self._refresh_code()
         self.canvas.update()
-        self.undo_button.setEnabled(bool(self._undo_stack) and not self._busy)
-        self.redo_button.setEnabled(bool(self._redo_stack) and not self._busy)
+        self._refresh_selection_ui()
+        self._refresh_edit_controls()
 
     def add_created_element(self, element: UIElement):
         if self._busy:
@@ -565,14 +566,15 @@ class MainWindow(QMainWindow):
         """Keep all controls consistent while the background OCR worker is active."""
         self._busy = busy
         self.canvas.drawing_enabled = not busy
-        for widget in (
+        for control in (
             self.canvas, self.preview, self.properties, self.interpret_button,
-            self.undo_button, self.redo_button, self.clear_button, self.save_button,
+            self.clear_button, self.save_button, self.save_as_button, self.save_action, self.save_as_action,
             self.open_button, self.export_button, self.delete_button, self.sample_button,
             self.engine_combo, self.drawing_tool_combo, self.snap_checkbox,
-            self.duplicate_button, self.align_combo, self.align_button, self.review_button,
+            self.duplicate_button, self.align_combo, self.align_button,
         ):
-            widget.setEnabled(not busy)
+            control.setEnabled(not busy)
+        self._refresh_edit_controls()
 
     def interpret_sketch(self):
         if self._busy:
@@ -662,13 +664,8 @@ class MainWindow(QMainWindow):
         # would interrupt focus or discard the next field's click event.
         self._refresh_code()
         self.canvas.set_document(self.document)
-        self.properties.set_element(element)
-        self.preview.set_selected(self.selected_id)
-        self.undo_button.setEnabled(bool(self._undo_stack) and not self._busy)
-        self.redo_button.setEnabled(bool(self._redo_stack) and not self._busy)
-        uncertain_count = sum(item.needs_review for item in self.document.elements)
-        self.review_button.setText(f"{uncertain_count} to review")
-        self.review_button.setEnabled(uncertain_count > 0)
+        self._refresh_selection_ui()
+        self._refresh_edit_controls()
         self.statusBar().showMessage("Text field updated.", 2200)
 
     def select_element(self, element_id):
@@ -935,12 +932,15 @@ class MainWindow(QMainWindow):
         self.canvas.set_document(self.document)
         self.preview.set_design(self.document, self.selected_id)
         self._refresh_code()
+        self._refresh_edit_controls()
+        self._refresh_selection_ui()
+
+    def _refresh_edit_controls(self):
         self.undo_button.setEnabled(bool(self._undo_stack) and not self._busy)
         self.redo_button.setEnabled(bool(self._redo_stack) and not self._busy)
         uncertain_count = sum(element.needs_review for element in self.document.elements)
         self.review_button.setText(f"{uncertain_count} to review")
-        self.review_button.setEnabled(uncertain_count > 0)
-        self._refresh_selection_ui()
+        self.review_button.setEnabled(uncertain_count > 0 and not self._busy)
 
 
     def _refresh_code(self):
