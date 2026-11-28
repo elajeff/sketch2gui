@@ -36,7 +36,7 @@ class MainWindowEditingTests(unittest.TestCase):
         # only hides a QWidget unless WA_DeleteOnClose is enabled.
         window = self.window
         # Tests may intentionally leave edits unsaved; don't open a modal dialog in teardown.
-        window._saved_state = window._serialize()
+        window._saved_state = window.document.snapshot()
         window.close()
         window.deleteLater()
         self.app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -700,6 +700,19 @@ class MainWindowEditingTests(unittest.TestCase):
 
         self.assertEqual(self.window._redo_stack, redo_before)
         self.assertEqual([element.x for element in self.window.document.elements], [20.0, 20.0])
+
+    def test_large_sketch_exports_latest_edit_while_source_update_is_pending(self):
+        self.window.document.strokes = [Stroke([(10, 10), (20, 20)] * 5_000)]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "export.py"
+            self.window.add_created_element(UIElement("button", 10, 20, 100, 40, text="Latest edit"))
+            self.assertNotIn("Latest edit", self.window.code_editor.toPlainText())
+            with patch("sketch2gui.ui.main_window.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+                self.window.export_python()
+            self.assertIn("Latest edit", path.read_text(encoding="utf-8"))
+        self.window.undo()
+        self.assertEqual(len(self.window.document.strokes[0].points), 10_000)
+        self.assertFalse(any(element.text == "Latest edit" for element in self.window.document.elements))
 
     def test_table_configuration_and_cell_edits_update_model_and_code(self):
         table = UIElement("table", 10, 10, 220, 120)
