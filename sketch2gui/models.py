@@ -1,7 +1,7 @@
 """Shared, serializable design model used by the canvas, preview, and code generator."""
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import copy
 import math
 from typing import Any
@@ -300,6 +300,10 @@ class DesignDocument:
     strokes: list[Stroke] = field(default_factory=list)
     elements: list[UIElement] = field(default_factory=list)
     name: str = "Untitled sketch"
+
+    def snapshot(self) -> "DesignDocument":
+        # Editor operations add and remove whole strokes. Their point lists are never edited.
+        return replace(self, strokes=self.strokes.copy(), elements=copy.deepcopy(self.elements))
 
     def element(self, element_id: str | None) -> UIElement | None:
         return next((element for element in self.elements if element.element_id == element_id), None)
