@@ -739,6 +739,7 @@ class MainWindow(QMainWindow):
                 setattr(element, name, new_value)
             element.mark_user_modified()
         self._refresh_all()
+        self.properties.set_element(element)
         self.statusBar().showMessage("Component updated · preview and code synchronized.", 2200)
 
 
