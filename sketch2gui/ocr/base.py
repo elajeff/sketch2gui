@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 
 @dataclass
@@ -14,7 +17,7 @@ class OCRResult:
 
 class OCRBackend(Protocol):
     name: str
-    def recognize(self, image: Any) -> OCRResult: ...
+    def recognize(self, image: Image.Image) -> OCRResult: ...
 
 
 def load_backend(name: str, *, paddle_preprocess: bool = True) -> OCRBackend:

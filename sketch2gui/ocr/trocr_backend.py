@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import time
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 from .base import OCRResult
 
@@ -25,14 +28,9 @@ class TrOCRBackend:
         self._model = VisionEncoderDecoderModel.from_pretrained(self.MODEL_ID)
         self._model.eval()
 
-    def recognize(self, image: Any) -> OCRResult:
-        from PIL import Image
+    def recognize(self, image: Image.Image) -> OCRResult:
         start = time.perf_counter()
-        if isinstance(image, Image.Image):
-            pil_image = image.convert("RGB")
-        else:
-            with Image.open(image) as opened:
-                pil_image = opened.convert("RGB")
+        pil_image = image.convert("RGB")
         inputs = self._processor(images=pil_image, return_tensors="pt")
         with self._torch.inference_mode():
             generated = self._model.generate(**inputs, max_new_tokens=96)
