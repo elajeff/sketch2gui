@@ -6,19 +6,16 @@ import json
 from pathlib import Path
 
 
-def load_engine(path: Path, engine: str) -> tuple[dict, dict]:
+def load_engine(path: Path, engine: str) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     details = data.get("engines", {}).get(engine)
-    if not details or "exact_match_accuracy" not in details:
+    if not details or "exact_match_accuracy" not in details or not details.get("samples"):
         raise ValueError(f"{path} does not contain a completed {engine!r} run")
-    return data, details
+    return details
 
 
-def sample_truths(data: dict) -> dict[str, str]:
-    for engine in data.get("engines", {}).values():
-        if isinstance(engine, dict) and isinstance(engine.get("samples"), list):
-            return {row["image"]: row["truth"] for row in engine["samples"] if "image" in row and "truth" in row}
-    return {}
+def sample_truths(engine: dict) -> dict[str, str]:
+    return {row["image"]: row["truth"] for row in engine["samples"]}
 
 
 def main() -> int:
@@ -26,9 +23,9 @@ def main() -> int:
     parser.add_argument("--paddle-json", type=Path, required=True)
     parser.add_argument("--trocr-json", type=Path, required=True)
     args = parser.parse_args()
-    paddle_data, paddle = load_engine(args.paddle_json, "paddle")
-    trocr_data, trocr = load_engine(args.trocr_json, "trocr")
-    if sample_truths(paddle_data) != sample_truths(trocr_data):
+    paddle = load_engine(args.paddle_json, "paddle")
+    trocr = load_engine(args.trocr_json, "trocr")
+    if sample_truths(paddle) != sample_truths(trocr):
         parser.error("The two reports do not contain the same image filenames and ground-truth labels")
     print("Same labeled sample set verified. Metrics include inference failures as incorrect predictions.")
     print(f"{'Metric':<28}{'PaddleOCR':>18}{'TrOCR':>18}")
