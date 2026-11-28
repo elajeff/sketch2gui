@@ -716,7 +716,7 @@ class MainWindow(QMainWindow):
         # Do not create no-op/invalid history entries. Snapshot immediately before mutation.
         self._snapshot()
         if field == "element_type":
-            element.set_type(normalized_value, user_confirmed=True)
+            element.set_type(normalized_value)
         elif field in ("x", "y", "width", "height"):
             element.x, element.y, element.width, element.height = new_bounds
         elif field in ("text", "placeholder", "chart_values"):
