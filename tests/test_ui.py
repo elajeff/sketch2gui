@@ -13,7 +13,7 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QMessageBox, QPushButton, QTableWidget
 
-from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, DesignDocument, Stroke, UIElement
+from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, MAX_CELL_CHARS, DesignDocument, Stroke, UIElement
 from sketch2gui.ui.main_window import MainWindow
 
 
@@ -692,6 +692,21 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(table.table_cells[0][0], "Name")
         self.assertIn("QTableWidget(2, 2, self)", self.window.code_editor.toPlainText())
         self.assertIn("QTableWidgetItem('Name')", self.window.code_editor.toPlainText())
+
+    def test_long_table_edit_matches_the_saved_cell(self):
+        table = UIElement("table", 10, 10, 220, 120)
+        self.window.add_created_element(table)
+        preview = self.window.preview.findChild(QTableWidget)
+        item = preview.item(0, 0)
+        preview.editItem(item)
+        editor = preview.findChild(QLineEdit)
+        text = "A" * MAX_CELL_CHARS
+        editor.setText(text + "B")
+        QTest.keyClick(editor, Qt.Key.Key_Return)
+        QApplication.processEvents()
+        self.assertEqual(item.text(), text)
+        self.assertEqual(table.table_cells[0][0], text)
+        self.assertIn(f"QTableWidgetItem({text!r})", self.window.code_editor.toPlainText())
 
     def test_interpret_button_turns_canvas_strokes_into_reviewable_suggestions(self):
         self.window.document.elements = []
