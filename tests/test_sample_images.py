@@ -1,7 +1,11 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
+from PIL import Image
+
 from sketch2gui.models import Stroke
-from sketch2gui.sample_images import render_strokes
+from sketch2gui.sample_images import render_strokes, write_labeled_sample
 
 
 class RenderStrokeSampleTests(unittest.TestCase):
@@ -27,6 +31,18 @@ class RenderStrokeSampleTests(unittest.TestCase):
     def test_empty_strokes_are_rejected(self):
         with self.assertRaises(ValueError):
             render_strokes([])
+
+
+class WriteSampleTests(unittest.TestCase):
+    def test_existing_label_is_preserved_when_the_image_write_rolls_back(self):
+        with TemporaryDirectory() as folder:
+            image = Path(folder) / "sample.png"
+            label = image.with_suffix(".txt")
+            label.write_text("Original", encoding="utf-8")
+            with self.assertRaises(FileExistsError):
+                write_labeled_sample(Image.new("RGB", (4, 4)), image, "New")
+            self.assertFalse(image.exists())
+            self.assertEqual(label.read_text(encoding="utf-8"), "Original")
 
 
 if __name__ == "__main__":
