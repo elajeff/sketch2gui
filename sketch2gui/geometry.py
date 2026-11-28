@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .models import DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, overlap_ratio
+from .sample_images import draw_ink, ink_bounds
 
 OCRCallable = Callable[[Any], Any]
 # Pairing every line with every other line becomes expensive on dense sketches.
@@ -237,55 +238,38 @@ def _detect_multistroke_tables(strokes: list[Stroke]) -> tuple[list[UIElement], 
     return _largest_without_overlap(candidates, 0.65)
 
 
-def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, float], scale: float = 2.0):
+def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, float]):
     """Render non-outline strokes inside bounds to a white PIL image for line OCR."""
-    from PIL import Image, ImageDraw
-    x1, y1, x2, y2 = bounds
     candidates = [s for s in strokes if len(s.points) >= 2 and _contains(bounds, stroke_bounds(s), margin=1)]
     if not candidates:
         return None
     # Table rules are not text; don't send them to OCR.
     if sum(_horizontal_rule(s, bounds) for s in candidates) >= 2:
         return None
-    points = [p for s in candidates for p in s.points]
-    left, top = min(p[0] for p in points), min(p[1] for p in points)
-    right, bottom = max(p[0] for p in points), max(p[1] for p in points)
+    left, top, right, bottom = ink_bounds(candidates)
     if right - left < 4 or bottom - top < 4:
         return None
     pad = 8
-    scale = min(scale, 1180 / max(right - left + pad * 2, 1), 280 / max(bottom - top + pad * 2, 1))
+    scale = min(2.0, 1180 / (right - left + pad * 2), 280 / (bottom - top + pad * 2))
     w, h = max(32, int((right - left + pad * 2) * scale)), max(24, int((bottom - top + pad * 2) * scale))
-    image = Image.new("RGB", (min(w, 1200), min(h, 300)), "white")
-    draw = ImageDraw.Draw(image)
-    for s in candidates:
-        coords = [((x - left + pad) * scale, (y - top + pad) * scale) for x, y in s.points]
-        if len(coords) >= 2:
-            draw.line(coords, fill="black", width=2, joint="curve")
-    return image
+    return draw_ink(candidates, size=(w, h), origin=(left, top), scale=scale, padding=pad, line_width=2)
 
 
-
-def _render_strokes(strokes: list[Stroke], scale: float = 3.0):
+def _render_strokes(strokes: list[Stroke]):
     """Render a group of freehand strokes as a padded image for line OCR."""
-    from PIL import Image, ImageDraw
-    points = [point for stroke in strokes for point in stroke.points]
-    if not points:
+    bounds = ink_bounds(strokes)
+    if bounds is None:
         return None
-    left, top = min(p[0] for p in points), min(p[1] for p in points)
-    right, bottom = max(p[0] for p in points), max(p[1] for p in points)
+    left, top, right, bottom = bounds
     if right - left < 5 or bottom - top < 4:
         return None
     pad = 10
-    scale = min(scale, 1380 / max(right - left + 2 * pad, 1), 300 / max(bottom - top + 2 * pad, 1))
+    scale = min(3.0, 1380 / (right - left + 2 * pad), 300 / (bottom - top + 2 * pad))
     width = max(32, int((right - left + 2 * pad) * scale))
     height = max(28, int((bottom - top + 2 * pad) * scale))
-    image = Image.new("RGB", (width, height), "white")
-    draw = ImageDraw.Draw(image)
-    for stroke in strokes:
-        coords = [((x - left + pad) * scale, (y - top + pad) * scale) for x, y in stroke.points]
-        if len(coords) >= 2:
-            draw.line(coords, fill="black", width=3, joint="curve")
-    return image
+    return draw_ink(
+        strokes, size=(width, height), origin=(left, top), scale=scale, padding=pad, line_width=3,
+    )
 
 
 def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list[list[Stroke]]:
