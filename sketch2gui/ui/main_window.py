@@ -98,15 +98,25 @@ class InterpretWorker(QRunnable):
         self.signals = WorkerSignals()
 
     def run(self):
+        ocr_error = None
         try:
             ocr_callable = None
             if self.engine_name != "off":
                 backend = load_backend(self.engine_name)
-                ocr_callable = backend.recognize
+
+                def ocr_callable(image):
+                    nonlocal ocr_error
+                    if ocr_error is None:
+                        try:
+                            return backend.recognize(image)
+                        except Exception as exc:
+                            ocr_error = f"{type(exc).__name__}: {exc}"
+                    return None
+
             result = recognize_sketch(self.document, ocr=ocr_callable)
             if len(result) > MAX_PROJECT_ELEMENTS:
                 raise ValueError(f"Recognition produced more than {MAX_PROJECT_ELEMENTS} components")
-            self.signals.finished.emit(result, None)
+            self.signals.finished.emit(result, ocr_error)
         except Exception as exc:
             self.signals.finished.emit(None, f"{type(exc).__name__}: {exc}")
 
@@ -580,7 +590,7 @@ class MainWindow(QMainWindow):
         self._worker = None
         self._pending_engine = None
         self._set_recognition_busy(False)
-        if error:
+        if result is None:
             self._pending_elements = []
             self._pending_before = None
             self._refresh_all()
@@ -618,6 +628,11 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             f"Interpreted sketch · {len(self.document.elements)} components, {count} to review.", 5000
         )
+        if error:
+            QMessageBox.warning(
+                self, "OCR failed",
+                f"{error}\n\nGeometry suggestions are available. Some labels may be missing.",
+            )
 
     def update_preview_text(self, element_id: str, value: str):
         element = self.document.element(element_id)
@@ -745,16 +760,33 @@ class MainWindow(QMainWindow):
     def delete_selected_element(self):
         if self._busy or not self.selected_ids:
             return
-        before = len(self.document.elements)
-        self._snapshot()
-        self.document.elements = [e for e in self.document.elements if e.element_id not in self.selected_ids]
-        removed_count = before - len(self.document.elements)
-        if removed_count <= 0:
+        removed = [element for element in self.document.elements if element.element_id in self.selected_ids]
+        if not removed:
             return
+        kept = [element for element in self.document.elements if element.element_id not in self.selected_ids]
+        kept_ids = {stroke_id for element in kept for stroke_id in element.source_stroke_ids}
+        source_ids = {stroke_id for element in removed for stroke_id in element.source_stroke_ids} - kept_ids
+        remove_strokes = False
+        if source_ids:
+            answer = QMessageBox.question(
+                self, "Delete components",
+                "Delete the original strokes too? Choose No to keep them as freehand drawing.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            if answer == QMessageBox.StandardButton.Cancel:
+                return
+            remove_strokes = answer == QMessageBox.StandardButton.Yes
+        self._snapshot()
+        self.document.elements = kept
+        if remove_strokes:
+            self.document.strokes = [
+                stroke for stroke in self.document.strokes if stroke.stroke_id not in source_ids
+            ]
         self.selected_ids.clear()
         self.selected_id = None
         self._refresh_all()
-        self.statusBar().showMessage(f"Deleted {removed_count} component(s). Undo restores them.", 2500)
+        self.statusBar().showMessage(f"Deleted {len(removed)} component(s). Undo restores them.", 2500)
 
     def clear_drawing(self):
         if self._busy:

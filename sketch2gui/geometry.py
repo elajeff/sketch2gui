@@ -437,11 +437,7 @@ def _detect_multistroke_rectangles(strokes: list[Stroke], excluded_ids: set[str]
 
 
 def _run_ocr(ocr: OCRCallable, image) -> tuple[str, float | None] | None:
-    """Return the recognized text and confidence, or None when OCR fails."""
-    try:
-        result = ocr(image)
-    except Exception:
-        return None
+    result = ocr(image)
     if result is None:
         return None
     text = str(getattr(result, "text", "") or "").strip()
