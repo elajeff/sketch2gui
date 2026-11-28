@@ -28,11 +28,19 @@ jobs:
       - name: Test and build using the documented Windows script
         shell: cmd
         run: build_windows.bat
-      - name: Verify packaged executable exists
+      - name: Start the packaged editor
         shell: pwsh
         run: |
           $exe = Join-Path $PWD "dist\Sketch2GUI\Sketch2GUI.exe"
           if (-not (Test-Path $exe -PathType Leaf)) {
             throw "Expected packaged executable was not created: $exe"
           }
-          Get-Item $exe | Select-Object FullName, Length
+          $env:QT_QPA_PLATFORM = "offscreen"
+          $process = Start-Process -FilePath $exe -ArgumentList "--smoke-test" -WindowStyle Hidden -PassThru
+          if (-not $process.WaitForExit(30000)) {
+            Stop-Process -Id $process.Id
+            throw "Packaged editor did not exit within 30 seconds."
+          }
+          if ($process.ExitCode -ne 0) {
+            throw "Packaged editor exited with code $($process.ExitCode)."
+          }
