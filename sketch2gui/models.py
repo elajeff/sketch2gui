@@ -1,11 +1,10 @@
 """Shared, serializable design model used by the canvas, preview, and code generator."""
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 import copy
 import math
-from typing import Any
+from typing import Any, Iterator
 from uuid import uuid4
 
 SUPPORTED_ELEMENT_TYPES = {
