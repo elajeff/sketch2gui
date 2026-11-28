@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from sketch2gui.geometry import classify_stroke, recognize_sketch
+from sketch2gui.geometry import MAX_LINE_STROKES, classify_stroke, recognize_sketch
 from sketch2gui.models import DesignDocument, Stroke
 from tests.helpers import rectangle, line, ellipse
 
@@ -235,6 +235,19 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(label.text, "OK")
         self.assertTrue(label.needs_review)
         self.assertAlmostEqual(label.ocr_confidence, 0.20)
+
+    def test_diagonal_line_remains_freehand_ink(self):
+        stroke = line(40, 40, 120, 140)
+        self.assertEqual(recognize_sketch(DesignDocument(strokes=[stroke])), [])
+
+    def test_too_many_lines_report_skipped_grouping(self):
+        strokes = [line(10, y, 70, y) for y in range(MAX_LINE_STROKES + 1)]
+        skipped = []
+        found = recognize_sketch(
+            DesignDocument(strokes=strokes), on_grouping_skipped=lambda: skipped.append(True),
+        )
+        self.assertEqual(skipped, [True])
+        self.assertTrue(all(element.element_type == "line" for element in found))
 
     def test_empty_document_returns_no_elements(self):
         self.assertEqual(recognize_sketch(DesignDocument()), [])

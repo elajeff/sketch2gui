@@ -70,7 +70,7 @@ def _atomic_write_text(target: Path, contents: str) -> None:
 
 
 class WorkerSignals(QObject):
-    finished = Signal(object, object)  # result, error string or None
+    finished = Signal(object, object, bool)  # components, OCR or interpretation error, grouping skipped
 
 
 def _optional_modules_available(*module_names: str) -> bool:
@@ -99,6 +99,12 @@ class InterpretWorker(QRunnable):
 
     def run(self):
         ocr_error = None
+        grouping_skipped = False
+
+        def mark_grouping_skipped():
+            nonlocal grouping_skipped
+            grouping_skipped = True
+
         try:
             ocr_callable = None
             if self.engine_name != "off":
@@ -113,12 +119,14 @@ class InterpretWorker(QRunnable):
                             ocr_error = f"{type(exc).__name__}: {exc}"
                     return None
 
-            result = recognize_sketch(self.document, ocr=ocr_callable)
+            result = recognize_sketch(
+                self.document, ocr=ocr_callable, on_grouping_skipped=mark_grouping_skipped,
+            )
             if len(result) > MAX_PROJECT_ELEMENTS:
                 raise ValueError(f"Recognition produced more than {MAX_PROJECT_ELEMENTS} components")
-            self.signals.finished.emit(result, ocr_error)
+            self.signals.finished.emit(result, ocr_error, grouping_skipped)
         except Exception as exc:
-            self.signals.finished.emit(None, f"{type(exc).__name__}: {exc}")
+            self.signals.finished.emit(None, f"{type(exc).__name__}: {exc}", False)
 
 
 class MainWindow(QMainWindow):
@@ -585,7 +593,7 @@ class MainWindow(QMainWindow):
             )
         self._pool.start(worker)
 
-    def _interpret_finished(self, result, error):
+    def _interpret_finished(self, result, error, grouping_skipped):
         engine = self._pending_engine or "off"
         self._worker = None
         self._pending_engine = None
@@ -628,6 +636,8 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             f"Interpreted sketch · {len(self.document.elements)} components, {count} to review.", 5000
         )
+        if grouping_skipped:
+            self.statusBar().showMessage("Too many lines to group them into boxes or tables.", 10000)
         if error:
             QMessageBox.warning(
                 self, "OCR failed",
