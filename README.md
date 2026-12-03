@@ -4,9 +4,9 @@ Draw a rough interface with the mouse and get an editable layout and a runnable 
 
 Built with Python and PySide6 (Qt), with optional local OCR through PaddleOCR. The sketch canvas, the live preview, saved projects and the code generator all share one design model, so an edit in one place shows up everywhere straight away.
 
-![Sketch2GUI with a freehand sketch on the left, the interpreted preview with a search box, button and table in the middle, and the generated PySide6 code below it](docs/images/editor.png)
+![A search box, a button and a table sketched with the mouse, interpreted into real widgets, labelled in the properties panel and exported as a running PySide6 window](docs/images/demo.gif)
 
-The sketch was interpreted with OCR off. The search box was drawn with the Text field tool, and the button's label was typed in the properties panel.
+The sketch is interpreted with OCR off. The button label and the search placeholder are typed in the properties panel, and the last frame is the exported app running.
 
 ## What it does
 
