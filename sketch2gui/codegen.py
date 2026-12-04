@@ -52,7 +52,7 @@ def generate_python(document: DesignDocument) -> str:
         ("label", ("QLabel",)),
         ("checkbox", ("QCheckBox",)),
         ("dropdown", ("QComboBox",)),
-        ("table", ("QTableWidget", "QTableWidgetItem")),
+        ("table", ("QTableWidget", "QTableWidgetItem", "QHeaderView")),
         ("panel", ("QFrame",)),
         ("line", ("QFrame",)),
         ("radio_button", ("QRadioButton", "QButtonGroup")),
@@ -207,6 +207,8 @@ def _element_code(element: UIElement, index: int) -> list[str]:
         table_headers = [f"Column {i + 1}" for i in range(element.table_columns)]
         lines.append(f"        {widget}.setHorizontalHeaderLabels({table_headers!r})")
         lines.append(f"        {widget}.setVerticalHeaderLabels({[str(i + 1) for i in range(element.table_rows)]!r})")
+        lines.append(f"        {widget}.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)")
+        lines.append(f"        {widget}.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)")
         for row_index, row in enumerate(element.table_cells):
             for column_index, value in enumerate(row):
                 if value:
