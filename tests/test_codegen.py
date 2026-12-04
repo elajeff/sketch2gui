@@ -159,6 +159,8 @@ class CodeGenerationTests(unittest.TestCase):
             self.assertIsNotNone(table)
             self.assertEqual((table.rowCount(), table.columnCount()), (2, 2))
             self.assertEqual(table.item(1, 0).text(), "Ada")
+            self.assertEqual(table.horizontalHeader().length(), table.viewport().width())
+            self.assertEqual(table.verticalHeader().length(), table.viewport().height())
             chart = next(widget for widget in window.findChildren(QWidget)
                          if type(widget).__name__ == "ChartWidget")
             ellipse = next(widget for widget in window.findChildren(QWidget)

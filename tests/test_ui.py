@@ -771,6 +771,8 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(table.table_cells[0][0], "Name")
         self.assertIn("QTableWidget(2, 2, self)", self.window.code_editor.toPlainText())
         self.assertIn("QTableWidgetItem('Name')", self.window.code_editor.toPlainText())
+        preview = self.window.preview.findChild(QTableWidget)
+        self.assertEqual(preview.horizontalHeader().length(), preview.viewport().width())
 
     def test_property_edits_follow_the_model_limits(self):
         table = UIElement("table", 10, 10, 220, 120, table_cells=[["Keep me"]])
