@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, QObject, QEvent, Signal, QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath
 from PySide6.QtWidgets import (
     QWidget, QPushButton, QLineEdit, QLabel, QCheckBox, QComboBox, QTableWidget,
-    QTableWidgetItem, QFrame, QRadioButton, QAbstractItemView, QStyledItemDelegate,
+    QTableWidgetItem, QFrame, QRadioButton, QAbstractItemView, QStyledItemDelegate, QHeaderView,
 )
 
 from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
@@ -189,6 +189,8 @@ class PreviewSurface(QWidget):
             widget.setItemDelegate(_TableCellDelegate(widget))
             widget.setHorizontalHeaderLabels([f"Column {index + 1}" for index in range(element.table_columns)])
             widget.setVerticalHeaderLabels([str(index + 1) for index in range(element.table_rows)])
+            widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+            widget.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
             for row in range(element.table_rows):
                 for column in range(element.table_columns):
                     value = element.table_cells[row][column] if row < len(element.table_cells) and column < len(element.table_cells[row]) else ""
