@@ -1,4 +1,5 @@
 import unittest
+from math import cos, pi, sin
 from types import SimpleNamespace
 from sketch2gui.geometry import MAX_LINE_STROKES, classify_stroke, recognize_sketch
 from sketch2gui.models import DesignDocument, Stroke
@@ -15,6 +16,20 @@ class GeometryTests(unittest.TestCase):
         shape, confidence = classify_stroke(ellipse(100, 100, 45, 25))
         self.assertEqual(shape, "ellipse")
         self.assertGreater(confidence, 0.5)
+
+    def test_pill_shaped_button_is_a_rectangle(self):
+        arc = [pi * (i / 16 - 0.5) for i in range(17)]
+        right = [(200 + 30 * cos(a), 50 + 30 * sin(a)) for a in arc]
+        left = [(60 - 30 * cos(a), 50 - 30 * sin(a)) for a in arc]
+        bottom = [(200 - 140 * i / 12, 80) for i in range(1, 12)]
+        top = [(60 + 140 * i / 12, 20) for i in range(1, 12)]
+        shape, _ = classify_stroke(Stroke([*right, *bottom, *left, *top, right[0]]))
+        self.assertEqual(shape, "rectangle")
+
+    def test_small_circle_on_whole_pixels_is_an_ellipse(self):
+        circle = ellipse(100, 100, 10, 10)
+        shape, _ = classify_stroke(Stroke([(round(x), round(y)) for x, y in circle.points]))
+        self.assertEqual(shape, "ellipse")
 
     def test_straight_line_is_recognized(self):
         shape, confidence = classify_stroke(line(10, 30, 300, 33))

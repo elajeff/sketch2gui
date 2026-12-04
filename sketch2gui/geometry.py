@@ -82,7 +82,11 @@ def classify_stroke(stroke: Stroke) -> tuple[str, float] | None:
         if width < 14 or height < 14:
             return None
         ellipse_error = _ellipse_error(stroke)
-        if ellipse_error < 0.13:
+        points = stroke.points
+        area = abs(sum(ax * by - bx * ay for (ax, ay), (bx, by) in zip(points, [*points[1:], points[0]]))) / 2
+        # An ellipse fills about pi/4 of its bounding box, a hand-drawn box more.
+        # The margin above pi/4 is for small circles snapped to whole pixels.
+        if ellipse_error < 0.13 and area / (width * height) < 0.82:
             return "ellipse", max(0.55, min(0.92, 0.92 - ellipse_error * 1.8))
         confidence = 0.88 if ellipse_error > 0.20 else 0.70
         return "rectangle", confidence
