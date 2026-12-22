@@ -144,6 +144,10 @@ class UIElement:
     def is_password(self) -> bool:
         return self.element_type == "text_field" and "password" in self.placeholder.lower()
 
+    def contains(self, other: UIElement) -> bool:
+        return (self.x <= other.x and other.x + other.width <= self.x + self.width
+                and self.y <= other.y and other.y + other.height <= self.y + self.height)
+
     def confirm(self) -> None:
         """Mark the component as checked by the user, so interpreting again keeps it."""
         self.confirmed = True
@@ -346,6 +350,11 @@ class DesignDocument:
             for stroke in self.strokes
         ]
         element.x, element.y, element.width, element.height = x, y, width, height
+
+    def with_contents(self, element_ids: set[str]) -> list[UIElement]:
+        """Return the elements with these ids and everything inside the panels among them."""
+        panels = [e for e in self.elements if e.element_id in element_ids and e.element_type == "panel"]
+        return [e for e in self.elements if e.element_id in element_ids or any(panel.contains(e) for panel in panels)]
 
     def edited_values(self, element: UIElement, field: str, value: Any) -> dict[str, Any]:
         """Return the attributes a property edit changes, limited to what the component and canvas allow."""

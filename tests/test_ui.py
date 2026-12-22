@@ -664,6 +664,53 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual((button.x, button.y), (left, top))
         self.assertEqual(((left + button.width) % 10, (top + button.height) % 10), (0, 0))
 
+    def drag(self, start, end):
+        """Drag on the canvas with the select tool, in page coordinates."""
+        canvas = self.window.canvas
+        canvas.set_tool("select")
+        scale, ox, oy = canvas._canvas_transform()
+        start, end = (QPoint(round(x * scale + ox), round(y * scale + oy)) for x, y in (start, end))
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(canvas, end)
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
+
+    def test_dragging_a_panel_takes_its_contents_along(self):
+        ink = Stroke([(140, 140), (180, 160)])
+        panel = UIElement("panel", 100, 100, 200, 200)
+        inside = UIElement("label", 140, 140, 40, 20, confidence=0.5, source_stroke_ids=[ink.stroke_id])
+        outside = UIElement("button", 280, 320, 100, 40)
+        self.window.document.strokes = [ink]
+        self.show_elements(panel, inside, outside)
+        self.window.resize(1280, 800)
+        self.window.show()
+        self.app.processEvents()
+
+        self.drag((200, 250), (240, 280))
+
+        self.assertEqual([(e.x, e.y) for e in (panel, inside, outside)], [(140, 130), (180, 170), (280, 320)])
+        self.assertEqual(self.window.document.strokes[0].points[0], (180, 170))
+        self.assertTrue(inside.needs_review)
+        self.window.undo()
+        self.assertEqual([(e.x, e.y) for e in self.window.document.elements], [(100, 100), (140, 140), (280, 320)])
+
+    def test_dragging_one_selected_component_moves_the_selection(self):
+        first, second = UIElement("button", 60, 100, 100, 40), UIElement("button", 200, 105, 100, 40)
+        self.show_elements(first, second)
+        self.window.resize(1280, 800)
+        self.window.show()
+        self.app.processEvents()
+        self.window.select_element(first.element_id)
+        self.window.toggle_selected_element(second.element_id)
+
+        self.drag((250, 125), (290, 125))
+        self.assertEqual([(e.x, e.y) for e in (first, second)], [(100, 95), (240, 100)])
+        # The selection stops at the edge as one block.
+        self.drag((290, 120), (90, 120))
+        self.assertEqual([e.x for e in (first, second)], [0, 140])
+
+        self.drag((190, 120), (190, 120))
+        self.assertEqual(self.window.selected_ids, {second.element_id})
+
     def test_line_tool_creates_horizontal_and_vertical_components(self):
         self.show_elements()
         self.window.resize(1280, 800)
