@@ -81,7 +81,7 @@ class ModelTests(unittest.TestCase):
     def test_manual_correction_survives_a_later_recognition_pass(self):
         stroke_ids = ["stroke-a", "stroke-b"]
         previous = UIElement("search_field", 10, 20, 170, 40, text="Find users", placeholder="Find users",
-                             confidence=1.0, confirmed=True, user_modified=True, source_stroke_ids=stroke_ids)
+                             confidence=1.0, confirmed=True, source_stroke_ids=stroke_ids)
         new_guess = UIElement("table", 10, 20, 170, 40, confidence=0.5,
                               alternatives=["panel"], source_stroke_ids=stroke_ids)
         result = preserve_manual_edits([previous], [new_guess])
@@ -91,7 +91,7 @@ class ModelTests(unittest.TestCase):
         self.assertTrue(result[0].confirmed)
 
     def test_manual_correction_survives_an_added_stroke_without_duplication(self):
-        old = UIElement("button", 10, 20, 170, 40, text="Save", user_modified=True,
+        old = UIElement("button", 10, 20, 170, 40, text="Save", confirmed=True,
                         source_stroke_ids=["box", "word"])
         guess = UIElement("panel", 10, 20, 170, 40,
                           source_stroke_ids=["box", "word", "extra"])
@@ -104,7 +104,7 @@ class ModelTests(unittest.TestCase):
     def test_unrelated_subset_does_not_consume_manual_correction(self):
         corrected = UIElement(
             "button", 10, 20, 170, 40, text="Save",
-            user_modified=True, source_stroke_ids=["box", "word"],
+            confirmed=True, source_stroke_ids=["box", "word"],
         )
         unrelated = UIElement(
             "line", 300, 50, 100, 8,
@@ -125,8 +125,7 @@ class ModelTests(unittest.TestCase):
     def test_manual_correction_survives_when_recognition_misses_its_strokes(self):
         corrected = UIElement(
             "search_field", 10, 20, 170, 40, text="Find users",
-            placeholder="Find users", confidence=1.0, confirmed=True,
-            user_modified=True, source_stroke_ids=["stroke-a", "stroke-b"],
+            placeholder="Find users", confidence=1.0, confirmed=True, source_stroke_ids=["stroke-a", "stroke-b"],
         )
         unrelated = UIElement(
             "line", 300, 50, 100, 8, source_stroke_ids=["stroke-c"],
@@ -142,11 +141,11 @@ class ModelTests(unittest.TestCase):
     def test_overlapping_drawing_tool_components_survive_interpretation(self):
         first = UIElement(
             "button", 20, 20, 120, 50, text="First",
-            confirmed=True, user_modified=True,
+            confirmed=True,
         )
         second = UIElement(
             "text_field", 60, 35, 150, 45, placeholder="Second",
-            confirmed=True, user_modified=True,
+            confirmed=True,
         )
         detections = [
             UIElement("panel", 18, 18, 125, 55, source_stroke_ids=["stroke-a"]),
@@ -162,7 +161,7 @@ class ModelTests(unittest.TestCase):
     def test_drawing_tool_components_survive_interpretation(self):
         button = UIElement(
             "button", 30, 40, 120, 40, text="My button",
-            confirmed=True, user_modified=True,
+            confirmed=True,
         )
         detected = UIElement(
             "panel", 28, 38, 125, 45, confidence=0.4,
@@ -174,7 +173,7 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(preserved[0].text, "My button")
 
     def test_newly_drawn_strokes_do_not_inherit_old_correction(self):
-        old = UIElement("search_field", 10, 20, 170, 40, confirmed=True, user_modified=True,
+        old = UIElement("search_field", 10, 20, 170, 40, confirmed=True,
                         source_stroke_ids=["old-stroke"])
         new = UIElement("table", 10, 20, 170, 40, source_stroke_ids=["new-stroke"])
         result = preserve_manual_edits([old], [new])
