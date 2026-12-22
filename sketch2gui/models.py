@@ -8,9 +8,12 @@ import math
 from typing import Any, Iterator
 from uuid import uuid4
 
-SUPPORTED_ELEMENT_TYPES = {
-    "button", "text_field", "search_field", "label", "checkbox",
-    "dropdown", "table", "panel", "radio_button", "line", "chart", "ellipse",
+# Every component type and the name shown for it.
+COMPONENT_NAMES = {
+    "button": "Button", "text_field": "Text field", "search_field": "Search field",
+    "label": "Label", "checkbox": "Checkbox", "dropdown": "Dropdown",
+    "table": "Table", "panel": "Box", "radio_button": "Radio button", "line": "Line",
+    "chart": "Chart", "ellipse": "Ellipse",
 }
 
 DEFAULT_DROPDOWN_OPTIONS = ("Choose...", "Option 1", "Option 2")
@@ -102,7 +105,7 @@ class UIElement:
     checked: bool = False
 
     def __post_init__(self) -> None:
-        if self.element_type not in SUPPORTED_ELEMENT_TYPES:
+        if self.element_type not in COMPONENT_NAMES:
             raise ValueError(f"Unsupported component type: {self.element_type}")
         try:
             self.x, self.y, self.width, self.height = (
@@ -144,7 +147,7 @@ class UIElement:
         self.alternatives = []
 
     def set_type(self, element_type: str) -> None:
-        if element_type not in SUPPORTED_ELEMENT_TYPES:
+        if element_type not in COMPONENT_NAMES:
             raise ValueError(f"Unsupported component type: {element_type}")
         previous_type = self.element_type
         if element_type == "table" and previous_type != "table":
@@ -196,7 +199,7 @@ class UIElement:
             width=float(bounds.get("width", 100)), height=float(bounds.get("height", 40)),
             text=str(data.get("text", "")), placeholder=str(data.get("placeholder", "")),
             element_id=str(data.get("id") or new_id()), confidence=float(data.get("confidence", 1.0)),
-            alternatives=[str(x) for x in alternatives if x in SUPPORTED_ELEMENT_TYPES],
+            alternatives=[str(x) for x in alternatives if x in COMPONENT_NAMES],
             confirmed=bool(data.get("confirmed", False)),
             source_stroke_ids=[str(x) for x in source_stroke_ids],
             ocr_confidence=(None if data.get("ocr_confidence") is None else float(data["ocr_confidence"])),
