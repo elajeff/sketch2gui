@@ -184,14 +184,6 @@ class DrawingCanvas(QWidget):
 
     def _update_component_drag(self, point: tuple[float, float]) -> None:
         """Apply a drag position once, including the final mouse-release position."""
-        if not (
-            self._component_drag_id
-            and self._component_drag_start
-            and self._component_drag_bounds
-            and self._component_drag_mode
-        ):
-            return
-
         sx, sy = self._component_drag_start
         x, y, w, h = self._component_drag_bounds
         dx, dy = point[0] - sx, point[1] - sy
@@ -226,7 +218,7 @@ class DrawingCanvas(QWidget):
         if self.drawing_enabled and interaction_active:
             pos = event.position()
             point = self._widget_to_document(pos, clamp=True)
-            if self._component_drag_id and self._component_drag_start and self._component_drag_bounds and self._component_drag_mode:
+            if self._component_drag_id:
                 self._update_component_drag(point)
                 return super().mouseMoveEvent(event)
             if self._shape_start is not None and self._drag_tool:
