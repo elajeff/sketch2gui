@@ -34,6 +34,10 @@ class PropertiesPanel(QWidget):
         general.addRow("Type", self.type_combo)
         general.addRow("Text / label", self.text_edit)
         general.addRow("Placeholder", self.placeholder_edit)
+        self.options_edit = QLineEdit()
+        self.options_edit.setPlaceholderText("e.g. Small, Medium, Large")
+        self.options_edit.setToolTip("Dropdown choices, separated by commas. The text above is shown until one is picked.")
+        general.addRow("Choices", self.options_edit)
         self.checked_box = QCheckBox()
         general.addRow("Ticked", self.checked_box)
         outer.addWidget(general_box)
@@ -84,6 +88,7 @@ class PropertiesPanel(QWidget):
         self.accept_button.clicked.connect(lambda: self._send("confirmed", True))
         self.checked_box.toggled.connect(lambda checked: self._send("checked", checked))
         self.text_edit.editingFinished.connect(lambda: self._send("text", self.text_edit.text()))
+        self.options_edit.editingFinished.connect(self._options_changed)
         self.chart_values_edit.editingFinished.connect(self._chart_values_changed)
         self.table_rows_spin.valueChanged.connect(lambda value: self._send("table_rows", value))
         self.table_columns_spin.valueChanged.connect(lambda value: self._send("table_columns", value))
@@ -99,6 +104,10 @@ class PropertiesPanel(QWidget):
         spin.setSingleStep(5)
         spin.setKeyboardTracking(False)
         return spin
+
+    def _options_changed(self) -> None:
+        options = [option.strip() for option in self.options_edit.text().split(",")]
+        self._send("options", [option for option in options if option])
 
     def _chart_values_changed(self) -> None:
         if self._loading or not self._element_id:
@@ -132,13 +141,14 @@ class PropertiesPanel(QWidget):
         enabled = element is not None
         self.accept_button.setVisible(enabled and not element.confirmed)
         for control in (self.type_combo, self.text_edit, self.placeholder_edit,
-                        self.x_spin, self.y_spin, self.width_spin, self.height_spin, self.chart_values_edit, self.table_rows_spin, self.table_columns_spin, self.checked_box):
+                        self.x_spin, self.y_spin, self.width_spin, self.height_spin, self.chart_values_edit, self.table_rows_spin, self.table_columns_spin, self.checked_box, self.options_edit):
             control.setEnabled(enabled)
         if not element:
             self.heading.setText("Select a component")
             self.hint.setText("Click an element in the preview or canvas to inspect it.")
             self.text_edit.clear()
             self.placeholder_edit.clear()
+            self.options_edit.clear()
             self.checked_box.setChecked(False)
             self.chart_values_edit.clear()
             self.table_rows_spin.setValue(3)
@@ -152,6 +162,8 @@ class PropertiesPanel(QWidget):
         self.type_combo.setCurrentIndex(max(0, index))
         self.text_edit.setText(element.text)
         self.placeholder_edit.setText(element.placeholder)
+        self.options_edit.setText(", ".join(element.options))
+        self.options_edit.setEnabled(element.element_type == "dropdown")
         self.checked_box.setChecked(element.checked)
         self.checked_box.setEnabled(element.element_type == "checkbox")
         self.chart_values_edit.setText(", ".join(repr(value).removesuffix(".0") for value in element.chart_values))
