@@ -26,6 +26,10 @@ class GeometryTests(unittest.TestCase):
         shape, _ = classify_stroke(Stroke([*right, *bottom, *left, *top, right[0]]))
         self.assertEqual(shape, "rectangle")
 
+    def test_shaky_box_is_not_an_ellipse(self):
+        points = [(x + 7 * sin(y / 9), y + 7 * sin(x / 11)) for x, y in rectangle(50, 50, 150, 100).points]
+        self.assertEqual(classify_stroke(Stroke(points))[0], "rectangle")
+
     def test_small_circle_on_whole_pixels_is_an_ellipse(self):
         circle = ellipse(100, 100, 10, 10)
         shape, _ = classify_stroke(Stroke([(round(x), round(y)) for x, y in circle.points]))
