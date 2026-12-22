@@ -669,6 +669,18 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(duplicate.text, original.text)
         self.assertGreater(duplicate.x, original.x)
 
+    def test_duplicate_at_the_edge_moves_the_copies_inwards(self):
+        corner = UIElement("button", 680, 560, 120, 40)
+        other = UIElement("button", 600, 500, 100, 40)
+        self.show_elements(corner, other)
+        self.window.select_element(corner.element_id)
+        self.window.toggle_selected_element(other.element_id)
+
+        self.window.duplicate_selected_elements()
+
+        copies = self.window.document.elements[2:]
+        self.assertEqual([(item.x, item.y) for item in copies], [(660, 540), (580, 480)])
+
     def test_center_alignment_makes_no_edits_when_a_component_does_not_fit(self):
         anchor = UIElement("button", 0, 0, 30, 30)
         wide = UIElement("button", 100, 100, 200, 150)
