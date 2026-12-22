@@ -468,12 +468,15 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Duplicating these components would exceed the project component limit.", 4000)
             return
         self._snapshot()
+        # Shift the selection as one block, towards the side that has room.
+        dx = 20 if max(e.x + e.width for e in selected) + 20 <= self.document.width else -20
+        dy = 20 if max(e.y + e.height for e in selected) + 20 <= self.document.height else -20
         created = []
         for element in selected:
             element.element_id = new_id()
             element.source_stroke_ids = []
-            element.x = min(float(self.document.width) - element.width, element.x + 20)
-            element.y = min(float(self.document.height) - element.height, element.y + 20)
+            element.x = max(0.0, element.x + dx)
+            element.y = max(0.0, element.y + dy)
             element.confirm()
             created.append(element)
         self.document.elements.extend(created)
