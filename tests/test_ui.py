@@ -735,6 +735,16 @@ class MainWindowEditingTests(unittest.TestCase):
             self.window.document.elements[0].chart_values, [1e308, -1e308, 0.0]
         )
 
+    def test_leaving_the_chart_values_box_keeps_the_numbers_exact(self):
+        chart = UIElement("chart", 10, 10, 220, 120, chart_values=[1234567, 2.5])
+        self.show_elements(chart)
+        self.window.select_element(chart.element_id)
+        self.assertEqual(self.window.properties.chart_values_edit.text(), "1234567, 2.5")
+
+        self.window.properties.chart_values_edit.editingFinished.emit()
+
+        self.assertEqual(chart.chart_values, [1234567.0, 2.5])
+
     def test_canvas_select_tool_moves_and_resizes_component(self):
         component = UIElement("button", 40, 40, 100, 50, text="Move me", confirmed=True)
         self.show_elements(component)

@@ -154,7 +154,7 @@ class PropertiesPanel(QWidget):
         self.placeholder_edit.setText(element.placeholder)
         self.checked_box.setChecked(element.checked)
         self.checked_box.setEnabled(element.element_type == "checkbox")
-        self.chart_values_edit.setText(", ".join(f"{value:g}" for value in element.chart_values))
+        self.chart_values_edit.setText(", ".join(repr(value).removesuffix(".0") for value in element.chart_values))
         self.chart_values_edit.setEnabled(element.element_type == "chart")
         self.table_rows_spin.setValue(element.table_rows)
         self.table_columns_spin.setValue(element.table_columns)
