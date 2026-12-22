@@ -15,6 +15,8 @@ BoundedStroke = tuple[Stroke, tuple[float, float, float, float]]
 MAX_LINE_STROKES = 120
 # Share of the box a table line has to cross. Tall letters cover less.
 MIN_RULE_SPAN = 0.65
+# Larger squares are containers.
+MAX_CHECKBOX_SIZE = 40
 
 
 def _limit_confidence_with_ocr(base_confidence: float, ocr_confidence: float | None) -> float:
@@ -132,6 +134,19 @@ def _is_letter(shape: Stroke, strokes: list[Stroke]) -> bool:
     gaps = sorted(right[0] - left[1] for left, right in zip(spans, spans[1:]))
     usual_gap = gaps[len(gaps) // 2] if gaps else writing_height * 0.3
     return spans[0][0] - x2 <= usual_gap + writing_height * 0.12
+
+
+def _is_checkbox_square(width: float, height: float) -> bool:
+    return max(width, height) <= MAX_CHECKBOX_SIZE and min(width, height) >= max(width, height) * 0.7
+
+
+def _is_inside(bounds: tuple[float, float, float, float], stroke: Stroke) -> bool:
+    x1, y1, x2, y2 = bounds
+    a, b, c, d = stroke_bounds(stroke)
+    if _is_checkbox_square(x2 - x1, y2 - y1):
+        # A tick often sticks out of its square.
+        return x1 < (a + c) / 2 < x2 and y1 < (b + d) / 2 < y2 and d - b < (y2 - y1) * 2
+    return _contains(bounds, (a, b, c, d))
 
 
 def _horizontal_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) -> bool:
@@ -504,6 +519,31 @@ def _ocr_labels(strokes: list[Stroke], enclosed_ids: set[str], ocr: OCRCallable)
     return labels
 
 
+def _join_checkboxes(elements: list[UIElement]) -> list[UIElement]:
+    """Turn a small square and the label to its right into one checkbox."""
+    joined: set[str] = set()
+    for square in elements:
+        if square.element_type not in ("panel", "button") or not _is_checkbox_square(square.width, square.height):
+            continue
+        middle = square.y + square.height / 2
+        right = square.x + square.width
+        label = min(
+            (e for e in elements if e.element_type == "label" and e.element_id not in joined
+             and e.y <= middle <= e.y + e.height and square.x < e.x <= right + MAX_CHECKBOX_SIZE),
+            key=lambda e: e.x, default=None,
+        )
+        if label is None:
+            continue
+        joined.add(label.element_id)
+        top, bottom = min(square.y, label.y), max(square.y + square.height, label.y + label.height)
+        square.element_type, square.text = "checkbox", label.text
+        square.y, square.width, square.height = top, label.x + label.width - square.x, bottom - top
+        square.confidence, square.ocr_confidence = label.confidence, label.ocr_confidence
+        square.alternatives = []
+        square.source_stroke_ids += label.source_stroke_ids
+    return [element for element in elements if element.element_id not in joined]
+
+
 def _loose_shapes(shape_strokes: list, used_strokes: set[str]) -> list[UIElement]:
     """Keep standalone lines and ovals so the user can still see and correct simple marks."""
     elements: list[UIElement] = []
@@ -564,8 +604,8 @@ def recognize_sketch(
         contained = [s for s in strokes if len(s.points) >= 2
                      and s.stroke_id not in outline_ids | ellipse_ids
                      and s.stroke_id not in used_strokes
-                     and _contains(bounds, stroke_bounds(s), margin=1)
-                     and not any(_contains(inner, stroke_bounds(s), margin=0) for inner in nested_bounds)]
+                     and _is_inside(bounds, s)
+                     and not any(_is_inside(inner, s) for inner in nested_bounds)]
         rules = [s for s in contained if _horizontal_rule(s, bounds)]
         vertical_rules = [s for s in contained if _vertical_rule(s, bounds)]
         element_type, confidence, alternatives, text, ocr_confidence = _classify_rectangle(
@@ -592,6 +632,7 @@ def recognize_sketch(
         labels = _ocr_labels(strokes, used_strokes | ellipse_ids, ocr)
         elements.extend(labels)
         used_strokes.update(stroke_id for label in labels for stroke_id in label.source_stroke_ids)
+        elements = _join_checkboxes(elements)
 
     elements.extend(_loose_shapes(shape_strokes, used_strokes))
     # Strokes that no element uses stay in the document as ink.
