@@ -61,6 +61,14 @@ class ModelTests(unittest.TestCase):
         self.assertEqual((element.x, element.y, element.width, element.height),
                          (0.0, 0.0, 200.0, 240.0))
 
+    def test_ink_pushed_past_the_page_by_a_move_still_reopens(self):
+        stroke = Stroke([(98, 100), (300, 98), (302, 160), (100, 162)])
+        element = UIElement("panel", 100, 100, 200, 60, source_stroke_ids=[stroke.stroke_id])
+        document = DesignDocument(strokes=[stroke], elements=[element])
+        document.place(element, 0, 100, 200, 60)
+        loaded = DesignDocument.from_dict(document.to_dict())
+        self.assertEqual(loaded.strokes[0].points[0], (-2.0, 100.0))
+
     def test_user_correction_is_persisted_and_clears_warning(self):
         element = UIElement("table", 0, 0, 200, 45, confidence=0.4, alternatives=["search_field"])
         element.set_type("search_field")
