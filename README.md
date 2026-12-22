@@ -20,7 +20,7 @@ PaddleOCR reads the handwriting, **Tidy up** lines up the fields, and the last p
 
 ## How recognition works
 
-A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. You can draw a box in as many strokes as you like, and corners and circles don't have to close exactly. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with one line of writing a button, and a box with several things in it a panel. With OCR on, a small square with writing to its right becomes a checkbox, ticked if you drew something in the square. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
+A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. You can draw a box in as many strokes as you like, and corners and circles don't have to close exactly. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with one line of writing a button, a wide box with a word at its left a text field with that hint, and a box with several things in it a panel. With OCR on, a small square with writing to its right becomes a checkbox, ticked if you drew something in the square. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
 
 OCR helps with the text; it doesn't understand a whole interface. [docs/ocr-evaluation.md](docs/ocr-evaluation.md) compares the OCR setups that were tried and explains why PaddleOCR was chosen.
 
