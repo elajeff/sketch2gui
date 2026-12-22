@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QFrame, QRadioButton, QAbstractItemView, QStyledItemDelegate, QHeaderView,
 )
 
-from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
+from ..models import DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
 from .painting import paint_chart, paint_tick
 
 
@@ -201,7 +201,6 @@ class PreviewSurface(QWidget):
             widget.setChecked(element.checked)
         elif t == "dropdown":
             widget = QComboBox(self)
-            widget.addItems(DEFAULT_DROPDOWN_OPTIONS)
         elif t == "table":
             widget = QTableWidget(element.table_rows, element.table_columns, self)
             widget.setItemDelegate(_TableCellDelegate(widget))
@@ -236,6 +235,9 @@ class PreviewSurface(QWidget):
             widget.setText(element.text)
             widget.setPlaceholderText(element.placeholder or DEFAULT_PLACEHOLDER[element.element_type])
             widget.setEchoMode(QLineEdit.EchoMode.Password if element.is_password else QLineEdit.EchoMode.Normal)
+        elif isinstance(widget, QComboBox):
+            widget.clear()
+            widget.addItems(element.dropdown_items)
         elif isinstance(widget, QPushButton):
             widget.setText((element.text or "Button").replace("&", "&&"))
         elif isinstance(widget, QLabel):

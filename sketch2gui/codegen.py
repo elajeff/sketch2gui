@@ -1,7 +1,7 @@
 """Readable, deterministic Python source generation from the shared model."""
 from __future__ import annotations
 
-from .models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement
+from .models import DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement
 
 
 def _format_stroke_assignment(strokes: list[Stroke]) -> list[str]:
@@ -205,7 +205,7 @@ def _element_code(element: UIElement, index: int) -> list[str]:
             lines.append(f"        {widget}.setChecked(True)")
     elif t == "dropdown":
         lines.append(f"        {widget} = QComboBox(self)")
-        lines.append(f"        {widget}.addItems({list(DEFAULT_DROPDOWN_OPTIONS)!r})")
+        lines.append(f"        {widget}.addItems({element.dropdown_items!r})")
     elif t == "table":
         lines.append(f"        {widget} = QTableWidget({element.table_rows}, {element.table_columns}, self)")
         table_headers = [f"Column {i + 1}" for i in range(element.table_columns)]
