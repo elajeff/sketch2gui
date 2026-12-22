@@ -14,7 +14,7 @@ PaddleOCR reads the handwriting, **Tidy up** lines up the fields, and the last p
 - Optional OCR reads short English text. Words inside a shape (for example "Search" or "Email") help decide what the shape is, words in a table fill its cells, and words outside a shape become labels.
 - Component tools for drawing a button, text field, label, table, chart and more directly, when you already know what you want.
 - Edit anything afterwards: change its type, label, placeholder, dropdown choices, table cells or chart values, tick a checkbox, and move, resize, duplicate, align or multi-select it. **Tidy up** lines up components you drew nearly in line. Undo and redo work across edits.
-- Exports a standalone PySide6 window with real widgets, the table data, line charts and any freehand strokes kept as drawings. A text field with "password" in its placeholder hides what you type.
+- Exports a standalone PySide6 window that looks like the preview, with real widgets, the table data, line charts and any freehand strokes kept as drawings. A text field with "password" in its placeholder hides what you type.
 - Put radio buttons in separate panels to give each set of choices its own group in the exported window.
 - Dragging a panel moves the components inside it too, and dragging one of several selected components moves them all.
 - Saves and opens projects as JSON.
