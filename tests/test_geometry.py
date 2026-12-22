@@ -364,6 +364,17 @@ class GeometryTests(unittest.TestCase):
         elements = recognize_sketch(DesignDocument(strokes=[*outline, *rows, *columns]))
         self.assertEqual([(e.element_type, e.table_rows, e.table_columns) for e in elements], [("table", 8, 8)])
 
+    def test_writing_in_a_table_goes_into_its_cell(self):
+        table = [rectangle(20, 20, 320, 140), line(20, 80, 320, 80), line(170, 20, 170, 140)]
+        writing = [line(40, 40, 40, 60), line(52, 40, 52, 60), line(200, 100, 200, 120), ellipse(80, 110, 8, 11)]
+        texts = iter(("Hi", "1", "0"))
+        document = DesignDocument(strokes=table + writing)
+        elements = recognize_sketch(document, ocr=lambda image: SimpleNamespace(text=next(texts), confidence=0.9))
+        self.assertEqual([(e.element_type, e.table_cells) for e in elements], [("table", [["Hi", ""], ["0", "1"]])])
+        self.assertFalse(elements[0].needs_review)
+        # Without OCR the words are missing, so the table has to be checked.
+        self.assertTrue(recognize_sketch(document)[0].needs_review)
+
     def test_capital_letters_side_by_side_are_not_a_box(self):
         letter_e = [line(60, 50, 60, 90), line(60, 50, 84, 50), line(60, 70, 80, 70), line(60, 90, 84, 90)]
         letter_f = [line(88, 50, 88, 90), line(88, 50, 112, 50), line(88, 70, 106, 70)]
