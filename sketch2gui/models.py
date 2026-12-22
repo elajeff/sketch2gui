@@ -316,6 +316,12 @@ class DesignDocument:
         # Strokes are immutable and can be shared by the editor, worker and history.
         return replace(self, strokes=self.strokes.copy(), elements=copy.deepcopy(self.elements))
 
+    def keep_on_canvas(self, element: UIElement) -> None:
+        element.width = min(element.width, float(self.width))
+        element.height = min(element.height, float(self.height))
+        element.x = clamp(element.x, 0.0, self.width - element.width)
+        element.y = clamp(element.y, 0.0, self.height - element.height)
+
     def element(self, element_id: str | None) -> UIElement | None:
         return next((element for element in self.elements if element.element_id == element_id), None)
 
@@ -380,21 +386,17 @@ class DesignDocument:
                 raise ValueError("Project stroke coordinates must lie within canvas bounds")
 
         elements = [UIElement.from_dict(element) for element in elements_data]
-        # A finite number can still be far outside the canvas. Normalize saved
-        # bounds before the UI turns them into native Qt widget geometries.
-        for element in elements:
-            element.width = min(element.width, float(width))
-            element.height = min(element.height, float(height))
-            element.x = clamp(element.x, 0.0, float(width) - element.width)
-            element.y = clamp(element.y, 0.0, float(height) - element.height)
-
         if len({stroke.stroke_id for stroke in strokes}) != len(strokes):
             raise ValueError("Project contains duplicate stroke IDs")
         if len({element.element_id for element in elements}) != len(elements):
             raise ValueError("Project contains duplicate component IDs")
 
-        return cls(
+        document = cls(
             width=width, height=height, name=str(data.get("name", "Untitled sketch")),
             strokes=strokes,
             elements=elements,
         )
+        # A finite number can still be far outside the canvas, and Qt widgets get these bounds.
+        for element in elements:
+            document.keep_on_canvas(element)
+        return document
