@@ -288,20 +288,11 @@ def _detect_multistroke_tables(
 
 
 def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, float]):
-    """Render non-outline strokes inside bounds to a white PIL image for line OCR."""
-    candidates = [s for s in strokes if len(s.points) >= 2 and _contains(bounds, stroke_bounds(s), margin=1)]
-    if not candidates:
-        return None
+    """Render the writing inside a box for line OCR, or None for the rules of a table."""
     # Table rules are not text; don't send them to OCR.
-    if sum(_horizontal_rule(s, bounds) for s in candidates) >= 2:
+    if sum(_horizontal_rule(s, bounds) for s in strokes) >= 2:
         return None
-    left, top, right, bottom = ink_bounds(candidates)
-    if right - left < 4 or bottom - top < 4:
-        return None
-    pad = 8
-    scale = min(2.0, 1180 / (right - left + pad * 2), 280 / (bottom - top + pad * 2))
-    w, h = max(32, int((right - left + pad * 2) * scale)), max(24, int((bottom - top + pad * 2) * scale))
-    return draw_ink(candidates, size=(w, h), origin=(left, top), scale=scale, padding=pad, line_width=2)
+    return _render_strokes(strokes)
 
 
 def _render_strokes(strokes: list[Stroke]):
@@ -316,8 +307,10 @@ def _render_strokes(strokes: list[Stroke]):
     scale = min(3.0, 1380 / (right - left + 2 * pad), 300 / (bottom - top + 2 * pad))
     width = max(32, int((right - left + 2 * pad) * scale))
     height = max(28, int((bottom - top + 2 * pad) * scale))
+    # The OCR model shrinks the image to a fixed height, and thin lines fade out.
+    line_width = max(2, round((bottom - top) * scale * 0.04))
     return draw_ink(
-        strokes, size=(width, height), origin=(left, top), scale=scale, padding=pad, line_width=3,
+        strokes, size=(width, height), origin=(left, top), scale=scale, padding=pad, line_width=line_width,
     )
 
 
