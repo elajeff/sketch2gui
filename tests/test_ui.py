@@ -527,6 +527,28 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertGreater(self.element.width, old_width)
         self.assertGreater(self.element.height, old_height)
 
+    def test_snap_only_moves_the_edges_being_dragged(self):
+        button = UIElement("button", 43, 47, 123, 37)
+        self.show_elements(button)
+        self.window.resize(1280, 800)
+        self.window.show()
+        self.app.processEvents()
+        self.window.drawing_tool_combo.setCurrentIndex(self.window.drawing_tool_combo.findData("select"))
+        canvas = self.window.canvas
+        scale, ox, oy = canvas._canvas_transform()
+        to_canvas = lambda x, y: QPoint(round(x * scale + ox), round(y * scale + oy))
+
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(90, 65))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(150, 125))
+        self.assertEqual((button.width, button.height), (123, 37))
+        self.assertEqual((button.x % 10, button.y % 10), (0, 0))
+
+        left, top = button.x, button.y
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(left + 123, top + 37))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(left + 162, top + 68))
+        self.assertEqual((button.x, button.y), (left, top))
+        self.assertEqual(((left + button.width) % 10, (top + button.height) % 10), (0, 0))
+
     def test_line_tool_creates_horizontal_and_vertical_components(self):
         self.show_elements()
         self.window.resize(1280, 800)
