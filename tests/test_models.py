@@ -70,6 +70,18 @@ class ModelTests(unittest.TestCase):
         restored = UIElement.from_dict(element.to_dict())
         self.assertTrue(restored.confirmed)
 
+    def test_placing_an_element_takes_its_strokes_along(self):
+        own, other = Stroke([(10, 20), (50, 40)]), Stroke([(10, 20), (50, 40)])
+        element = UIElement("button", 10, 20, 40, 20, source_stroke_ids=[own.stroke_id])
+        document = DesignDocument(strokes=[own, other], elements=[element])
+        before = document.snapshot()
+
+        document.place(element, 100, 200, 80, 20)
+
+        self.assertEqual(document.strokes[0].points, ((100, 200), (180, 220)))
+        self.assertEqual(document.strokes[1], other)
+        self.assertEqual(before.strokes[0], own)
+
     def test_a_field_hint_becomes_the_label_of_a_button(self):
         element = UIElement("search_field", 0, 0, 200, 40, placeholder="Find")
         element.set_type("button")

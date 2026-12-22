@@ -325,6 +325,17 @@ class DesignDocument:
         element.x = clamp(element.x, 0.0, self.width - element.width)
         element.y = clamp(element.y, 0.0, self.height - element.height)
 
+    def place(self, element: UIElement, x: float, y: float, width: float, height: float) -> None:
+        """Move or resize an element together with the strokes it was recognized from."""
+        scale_x, scale_y = width / element.width, height / element.height
+        self.strokes = [
+            replace(stroke, points=[
+                (x + (px - element.x) * scale_x, y + (py - element.y) * scale_y) for px, py in stroke.points
+            ]) if stroke.stroke_id in element.source_stroke_ids else stroke
+            for stroke in self.strokes
+        ]
+        element.x, element.y, element.width, element.height = x, y, width, height
+
     def element(self, element_id: str | None) -> UIElement | None:
         return next((element for element in self.elements if element.element_id == element_id), None)
 
