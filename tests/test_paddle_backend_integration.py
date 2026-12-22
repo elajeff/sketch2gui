@@ -33,7 +33,7 @@ class PaddleBackendIntegrationTests(unittest.TestCase):
         ImageDraw.Draw(sample).line((24, 20, 54, 20), fill=(30, 30, 30), width=2)
 
         with patch.dict(sys.modules, {"paddleocr": fake_module}):
-            backend = PaddleOCRBackend(preprocess=True)
+            backend = PaddleOCRBackend()
             result = backend.recognize(sample)
 
         self.assertEqual(observed["model_name"], "en_PP-OCRv5_mobile_rec")
