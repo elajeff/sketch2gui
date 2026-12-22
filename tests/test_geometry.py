@@ -170,6 +170,20 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(outer_element.element_type, "panel")
         self.assertTrue(any(e.element_id != outer_element.element_id for e in elements))
 
+    def test_closed_letter_in_a_box_is_part_of_the_word(self):
+        letter_d = [(70, 46), (80, 48), (86, 54), (87, 60), (86, 66), (80, 72), (70, 74), (70, 60), (70, 46)]
+        letters = [Stroke(letter_d), Stroke([(94, 46), (112, 46), (94, 74), (112, 74)])]
+        elements = recognize_sketch(DesignDocument(strokes=[rectangle(40, 30, 160, 90), *letters]))
+        self.assertEqual([element.element_type for element in elements], ["button"])
+
+    def test_circle_before_a_label_stays_a_circle(self):
+        word = [line(95, 50, 95, 70), line(95, 60, 107, 60), line(107, 50, 107, 70)]
+        elements = recognize_sketch(
+            DesignDocument(strokes=[ellipse(72, 60, 10, 10), *word]),
+            ocr=lambda image: SimpleNamespace(text="H", confidence=0.95),
+        )
+        self.assertEqual(sorted(element.element_type for element in elements), ["ellipse", "label"])
+
     def test_ocr_can_create_label_from_strokes_outside_controls(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),

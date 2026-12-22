@@ -50,7 +50,7 @@ def _is_closed(stroke: Stroke) -> bool:
         return False
     x1, y1, x2, y2 = stroke_bounds(stroke)
     diagonal = math.hypot(x2 - x1, y2 - y1)
-    return diagonal >= 12 and _distance(stroke.points[0], stroke.points[-1]) <= max(15.0, diagonal * 0.10)
+    return diagonal >= 12 and _distance(stroke.points[0], stroke.points[-1]) <= max(min(15.0, diagonal * 0.25), diagonal * 0.10)
 
 
 def _line_straightness(stroke: Stroke) -> float:
@@ -96,6 +96,27 @@ def _contains(bounds: tuple[float, float, float, float], inner: tuple[float, flo
     x1, y1, x2, y2 = bounds
     a, b, c, d = inner
     return a >= x1 + margin and b >= y1 + margin and c <= x2 - margin and d <= y2 - margin
+
+
+def _is_letter(shape: Stroke, strokes: list[Stroke]) -> bool:
+    """Tell a closed letter such as D or O from a small box or circle by the writing tight beside it."""
+    x1, y1, x2, y2 = stroke_bounds(shape)
+    height = y2 - y1
+    if x2 - x1 > height * 1.5:
+        return False
+    for other in strokes:
+        a, b, c, d = stroke_bounds(other)
+        if len(other.points) < 2 or _contains((x1, y1, x2, y2), (a, b, c, d), margin=0):
+            continue
+        # Radio buttons and checkboxes come before their label, so allow less room on the right.
+        if a < x1:
+            gap, limit = x1 - c, (d - b) * 0.8
+        else:
+            gap, limit = a - x2, (d - b) * 0.4
+        if (-height * 0.5 <= gap <= limit and d - b <= height * 3.5
+                and min(y2, d) - max(y1, b) >= height / 3):
+            return True
+    return False
 
 
 def _horizontal_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) -> bool:
@@ -515,11 +536,12 @@ def recognize_sketch(
     shape_strokes: list[tuple[Stroke, str, float, tuple[float, float, float, float]]] = []
     for stroke in strokes:
         result = classify_stroke(stroke)
-        if result:
+        if result and (result[0] == "line" or not _is_letter(stroke, strokes)):
             shape_strokes.append((stroke, result[0], result[1], stroke_bounds(stroke)))
 
     rectangles = [item for item in shape_strokes if item[1] == "rectangle"]
     rectangle_ids = {item[0].stroke_id for item in rectangles}
+    ellipse_ids = {stroke.stroke_id for stroke, shape, _, _ in shape_strokes if shape == "ellipse"}
     elements: list[UIElement] = []
     used_strokes: set[str] = set()
     horizontal, vertical = _split_by_direction(strokes)
@@ -572,7 +594,7 @@ def recognize_sketch(
         ))
 
     if ocr:
-        labels = _ocr_labels(strokes, used_strokes | rectangle_ids, ocr)
+        labels = _ocr_labels(strokes, used_strokes | rectangle_ids | ellipse_ids, ocr)
         elements.extend(labels)
         used_strokes.update(stroke_id for label in labels for stroke_id in label.source_stroke_ids)
 
