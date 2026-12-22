@@ -93,6 +93,7 @@ def _trocr_dependencies_available() -> bool:
     """Expose the experimental TrOCR option only when its optional packages exist."""
     return _optional_modules_available("torch", "transformers")
 
+
 class InterpretWorker(QRunnable):
     def __init__(self, document: DesignDocument, engine_name: str):
         super().__init__()
@@ -200,10 +201,7 @@ class MainWindow(QMainWindow):
         root_layout.addLayout(toolbar)
 
         splitter = QSplitter(Qt.Orientation.Horizontal)
-        # Make the canvas fill the entire left panel. A separate header and
-        # inner layout margins left visible strips that looked drawable but did
-        # not belong to the DrawingCanvas widget, so mouse strokes could not
-        # start there.
+        # No margins around the canvas: a stroke can't start outside the widget.
         self.canvas = DrawingCanvas()
         canvas_frame = QFrame()
         canvas_frame.setFrameShape(QFrame.Shape.StyledPanel)
@@ -741,7 +739,6 @@ class MainWindow(QMainWindow):
             self._refresh_all()
         self.statusBar().showMessage("Component updated · preview and code synchronized.", 2200)
 
-
     def select_next_uncertain(self):
         uncertain = [e for e in self.document.elements if e.needs_review]
         if not uncertain:
@@ -906,7 +903,6 @@ class MainWindow(QMainWindow):
         self.review_button.setText(f"{uncertain_count} to review")
         self.review_button.setEnabled(uncertain_count > 0 and not self._busy)
 
-
     def _refresh_code(self):
         self._update_title()
         if sum(len(stroke.points) for stroke in self.document.strokes) >= CODE_REFRESH_POINT_LIMIT:
@@ -945,7 +941,6 @@ class MainWindow(QMainWindow):
         editor.horizontalScrollBar().setValue(
             min(horizontal_position, editor.horizontalScrollBar().maximum())
         )
-
 
     def closeEvent(self, event):
         if self._busy:

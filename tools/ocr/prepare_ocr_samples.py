@@ -182,7 +182,6 @@ class CropWindow:
         self.clear_selection()
 
 
-
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--image", type=Path, help="Existing full-canvas PNG/JPEG from Save OCR sample…")
