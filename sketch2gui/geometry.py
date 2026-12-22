@@ -243,8 +243,13 @@ def _render_strokes(strokes: list[Stroke]):
     )
 
 
-def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list[list[Stroke]]:
-    """Group nearby non-container strokes into rough handwritten text lines."""
+def _cluster_text_strokes(
+    strokes: list[Stroke], excluded_ids: set[str], shapes: Sequence[tuple[float, float, float, float]] = (),
+) -> list[list[Stroke]]:
+    """Group nearby non-container strokes into rough handwritten text lines.
+
+    A shape between two words, such as the next checkbox in a row, keeps them apart.
+    """
     candidates = [s for s in strokes if s.stroke_id not in excluded_ids and len(s.points) >= 2]
     # A tall straight line is a divider, not a letter.
     candidates = [s for s in candidates
@@ -279,7 +284,9 @@ def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list
                 and vertical_gap <= max(6.0, line_height * 0.35)
                 and horizontal_gap <= max(30.0, line_height * 3.0)
             )
-            if not same_line:
+            if not same_line or any(
+                    gx1 < left and right < x2 and gx2 <= (left + right) / 2 <= x1 and top <= stroke_center_y <= bottom
+                    for left, top, right, bottom in shapes):
                 continue
 
             key = (horizontal_gap, center_delta)
@@ -473,10 +480,12 @@ def _classify_rectangle(bounds, has_nested: bool, contained: list[Stroke], rules
     return element_type, confidence, alternatives, text, ocr_confidence
 
 
-def _ocr_labels(strokes: list[Stroke], enclosed_ids: set[str], ocr: OCRCallable) -> list[UIElement]:
+def _ocr_labels(
+    strokes: list[Stroke], enclosed_ids: set[str], shapes: list[tuple[float, float, float, float]], ocr: OCRCallable,
+) -> list[UIElement]:
     """Read text drawn outside any enclosing control as labels."""
     labels: list[UIElement] = []
-    for group in _cluster_text_strokes(strokes, enclosed_ids):
+    for group in _cluster_text_strokes(strokes, enclosed_ids, shapes):
         image = _render_strokes(group)
         read = _run_ocr(ocr, image) if image is not None else None
         if not read or not read[0]:
@@ -609,7 +618,9 @@ def recognize_sketch(
                 filled_ids.add(elements[-1].element_id)
 
     if ocr:
-        labels = _ocr_labels(strokes, used_strokes | ellipse_ids, ocr)
+        shapes = [bounds for _, _, bounds in boxes]
+        shapes.extend(bounds for _, shape, _, bounds in shape_strokes if shape == "ellipse")
+        labels = _ocr_labels(strokes, used_strokes | ellipse_ids, shapes, ocr)
         elements.extend(labels)
         used_strokes.update(stroke_id for label in labels for stroke_id in label.source_stroke_ids)
         elements = _join_checkboxes(elements, filled_ids)

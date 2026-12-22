@@ -146,6 +146,20 @@ class GeometryTests(unittest.TestCase):
                 self.assertEqual(elements[0].checked, tick in strokes)
                 self.assertEqual(len(elements[0].source_stroke_ids), len(strokes))
 
+    def test_choices_drawn_close_together_stay_apart(self):
+        def choice(x, mark):
+            return [mark, *(line(x + offset, 100, x + offset, 124) for offset in (40, 50, 60))]
+
+        read = lambda image: SimpleNamespace(text="Yes", confidence=0.9)
+        for expected, marks in (
+            (["checkbox", "checkbox"], [rectangle(60, 101, 82, 123), rectangle(140, 101, 162, 123)]),
+            (["ellipse", "ellipse", "label", "label"], [ellipse(71, 112, 11, 11), ellipse(151, 112, 11, 11)]),
+        ):
+            with self.subTest(expected=expected):
+                strokes = choice(60, marks[0]) + choice(140, marks[1])
+                elements = recognize_sketch(DesignDocument(strokes=strokes), ocr=read)
+                self.assertEqual(sorted(e.element_type for e in elements), expected)
+
     def test_picture_box_beside_a_name_stays_a_panel(self):
         name = [Stroke([(x, 70), (x + 12, 70), (x, 90), (x + 12, 90)]) for x in (165, 181)]
         elements = recognize_sketch(
