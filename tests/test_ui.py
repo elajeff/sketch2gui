@@ -560,6 +560,16 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertIn("setText('Search records')", self.window.code_editor.toPlainText())
         self.assertEqual(self.window.preview._widgets[0].text(), "Search records")
 
+    def test_canvas_shows_the_text_typed_into_a_field(self):
+        field = UIElement("text_field", 40, 40, 300, 40, placeholder="Name")
+        self.show_elements(field)
+        showing_placeholder = self.window.canvas.grab().toImage()
+
+        field.text = "Ada Lovelace"
+        self.window.canvas.update()
+
+        self.assertNotEqual(self.window.canvas.grab().toImage(), showing_placeholder)
+
     def test_chart_values_edit_drives_preview_and_generated_code(self):
         chart = UIElement("chart", 30, 40, 300, 180)
         self.show_elements(chart)
