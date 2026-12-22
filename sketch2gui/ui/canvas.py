@@ -42,15 +42,18 @@ class DrawingCanvas(QWidget):
         self._dragged = False
         self.active_tool = "freehand"
         self.snap_enabled = True
+        self._reset_component_drag()
+        self._shape_start: tuple[float, float] | None = None
+        self._shape_end: tuple[float, float] | None = None
+        self._drag_tool: str | None = None
+
+    def _reset_component_drag(self) -> None:
         self._component_drag_id: str | None = None
         self._component_drag_mode: str | None = None
         self._component_drag_start: tuple[float, float] | None = None
         self._component_drag_bounds: tuple[float, float, float, float] | None = None
         self._component_drag_current: tuple[float, float, float, float] | None = None
         self._component_dragged = False
-        self._shape_start: tuple[float, float] | None = None
-        self._shape_end: tuple[float, float] | None = None
-        self._drag_tool: str | None = None
 
     def set_tool(self, tool: str) -> None:
         if tool not in DRAW_TOOL_NAMES:
@@ -146,12 +149,7 @@ class DrawingCanvas(QWidget):
             # Pressing on a selected component may start a drag of the whole selection.
             if hit is None or hit.element_id not in self.selected_ids:
                 self.element_selected.emit(hit.element_id if hit else None)
-            self._component_drag_id = None
-            self._component_drag_mode = None
-            self._component_drag_start = None
-            self._component_drag_bounds = None
-            self._component_drag_current = None
-            self._component_dragged = False
+            self._reset_component_drag()
             if hit is not None:
                 self._component_drag_id = hit.element_id
                 self._component_drag_start = point
@@ -253,12 +251,7 @@ class DrawingCanvas(QWidget):
         bounds = self._component_drag_current
         moved = self._component_dragged
         mode = self._component_drag_mode
-        self._component_drag_id = None
-        self._component_drag_mode = None
-        self._component_drag_start = None
-        self._component_drag_bounds = None
-        self._component_drag_current = None
-        self._component_dragged = False
+        self._reset_component_drag()
         if not moved:
             self.element_selected.emit(element_id)
         elif mode == "move":
@@ -352,6 +345,19 @@ class DrawingCanvas(QWidget):
         painter.translate(offset_x, offset_y)
         painter.scale(scale, scale)
         painter.setClipRect(0, 0, self.document.width, self.document.height)
+        self._paint_page(painter)
+        self._paint_strokes(painter)
+        self._paint_new_shape(painter)
+        # Recognized components are already visible as ink.
+        for element in self.document.ordered_elements():
+            if not element.source_stroke_ids:
+                self._paint_component(painter, element)
+        self._paint_drag_outline(painter)
+        self._paint_marks(painter)
+        painter.restore()
+        self._paint_footer(painter)
+
+    def _paint_page(self, painter: QPainter) -> None:
         painter.fillRect(0, 0, self.document.width, self.document.height, QColor("#FFFFFF"))
         grid_pen = QPen(QColor("#EEF1F5"), 1)
         painter.setPen(grid_pen)
@@ -359,6 +365,8 @@ class DrawingCanvas(QWidget):
             painter.drawLine(x, 0, x, self.document.height)
         for y in range(0, self.document.height, 25):
             painter.drawLine(0, y, self.document.width, y)
+
+    def _paint_strokes(self, painter: QPainter) -> None:
         pen = QPen(QColor("#202938"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
         for stroke in self.document.strokes:
             if not stroke.points:
@@ -375,6 +383,9 @@ class DrawingCanvas(QWidget):
                 path.lineTo(QPointF(*point))
             painter.setPen(QPen(QColor("#2563EB"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             painter.drawPath(path)
+
+    def _paint_new_shape(self, painter: QPainter) -> None:
+        """Outline the shape being dragged out with a component tool."""
         if self._shape_start is not None and self._shape_end is not None:
             x1, y1 = self._shape_start
             x2, y2 = self._shape_end
@@ -390,58 +401,58 @@ class DrawingCanvas(QWidget):
             else:
                 painter.drawRect(int(min(x1, x2)), int(min(y1, y2)), int(abs(x2-x1)), int(abs(y2-y1)))
 
-        # Recognized components are already visible as ink.
-        for element in self.document.ordered_elements():
-            if element.source_stroke_ids:
-                continue
-            x, y, w, h = element.x, element.y, element.width, element.height
-            painter.setPen(QPen(QColor("#2563EB" if element.element_id == self.selected_id else "#5B6473"), 2 if element.element_id == self.selected_id else 1.5))
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-            if element.element_type == "ellipse":
-                painter.drawEllipse(int(x), int(y), int(w), int(h))
-            elif element.element_type == "chart":
-                painter.drawRect(int(x), int(y), int(w), int(h))
-                paint_chart(painter, QRectF(x, y, w, h), element.chart_values)
-            elif element.element_type == "table":
-                painter.drawRect(int(x), int(y), int(w), int(h))
-                for col in range(1, element.table_columns):
-                    painter.drawLine(int(x+w*col/element.table_columns), int(y), int(x+w*col/element.table_columns), int(y+h))
-                for row in range(1, element.table_rows):
-                    painter.drawLine(int(x), int(y+h*row/element.table_rows), int(x+w), int(y+h*row/element.table_rows))
-            elif element.element_type == "button":
-                painter.drawRoundedRect(int(x), int(y), int(w), int(h), 5, 5)
-                painter.drawText(int(x), int(y), int(w), int(h), Qt.AlignmentFlag.AlignCenter, element.text or "Button")
-            elif element.element_type in ("text_field", "search_field", "dropdown"):
-                painter.drawRoundedRect(int(x), int(y), int(w), int(h), 4, 4)
-                if element.element_type == "dropdown":
-                    shown = element.dropdown_items[0]
-                else:
-                    text = "●" * len(element.text) if element.is_password else element.text
-                    shown = text or element.placeholder or DEFAULT_PLACEHOLDER[element.element_type]
-                painter.drawText(int(x+8), int(y), max(0, int(w-16)), int(h), Qt.AlignmentFlag.AlignVCenter, shown)
-                if element.element_type == "dropdown":
-                    painter.drawText(int(x+w-22), int(y), 18, int(h), Qt.AlignmentFlag.AlignVCenter, "▾")
-            elif element.element_type in ("checkbox", "radio_button"):
-                size = max(8, min(18, int(w), int(h)))
-                yy = int(y + (h - size) / 2)
-                if element.element_type == "checkbox":
-                    painter.drawRect(int(x), yy, size, size)
-                else:
-                    painter.drawEllipse(int(x), yy, size, size)
-                painter.drawText(int(x+size+6), int(y), max(0, int(w-size-6)), int(h),
-                                 Qt.AlignmentFlag.AlignVCenter, element.text)
-                if element.element_type == "checkbox" and element.checked:
-                    paint_tick(painter, QRectF(x, yy, size, size))
-            elif element.element_type == "panel":
-                painter.drawRect(int(x), int(y), int(w), int(h))
-            elif element.element_type == "label":
-                painter.setPen(QColor("#202938"))
-                painter.drawText(int(x), int(y), int(w), int(h), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, element.text or "Label")
-            elif element.element_type == "line":
-                if h > w:
-                    painter.drawLine(int(x+w/2), int(y), int(x+w/2), int(y+h))
-                else:
-                    painter.drawLine(int(x), int(y+h/2), int(x+w), int(y+h/2))
+    def _paint_component(self, painter: QPainter, element: UIElement) -> None:
+        x, y, w, h = element.x, element.y, element.width, element.height
+        painter.setPen(QPen(QColor("#2563EB" if element.element_id == self.selected_id else "#5B6473"), 2 if element.element_id == self.selected_id else 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        if element.element_type == "ellipse":
+            painter.drawEllipse(int(x), int(y), int(w), int(h))
+        elif element.element_type == "chart":
+            painter.drawRect(int(x), int(y), int(w), int(h))
+            paint_chart(painter, QRectF(x, y, w, h), element.chart_values)
+        elif element.element_type == "table":
+            painter.drawRect(int(x), int(y), int(w), int(h))
+            for col in range(1, element.table_columns):
+                painter.drawLine(int(x+w*col/element.table_columns), int(y), int(x+w*col/element.table_columns), int(y+h))
+            for row in range(1, element.table_rows):
+                painter.drawLine(int(x), int(y+h*row/element.table_rows), int(x+w), int(y+h*row/element.table_rows))
+        elif element.element_type == "button":
+            painter.drawRoundedRect(int(x), int(y), int(w), int(h), 5, 5)
+            painter.drawText(int(x), int(y), int(w), int(h), Qt.AlignmentFlag.AlignCenter, element.text or "Button")
+        elif element.element_type in ("text_field", "search_field", "dropdown"):
+            painter.drawRoundedRect(int(x), int(y), int(w), int(h), 4, 4)
+            if element.element_type == "dropdown":
+                shown = element.dropdown_items[0]
+            else:
+                text = "●" * len(element.text) if element.is_password else element.text
+                shown = text or element.placeholder or DEFAULT_PLACEHOLDER[element.element_type]
+            painter.drawText(int(x+8), int(y), max(0, int(w-16)), int(h), Qt.AlignmentFlag.AlignVCenter, shown)
+            if element.element_type == "dropdown":
+                painter.drawText(int(x+w-22), int(y), 18, int(h), Qt.AlignmentFlag.AlignVCenter, "▾")
+        elif element.element_type in ("checkbox", "radio_button"):
+            size = max(8, min(18, int(w), int(h)))
+            yy = int(y + (h - size) / 2)
+            if element.element_type == "checkbox":
+                painter.drawRect(int(x), yy, size, size)
+            else:
+                painter.drawEllipse(int(x), yy, size, size)
+            painter.drawText(int(x+size+6), int(y), max(0, int(w-size-6)), int(h),
+                             Qt.AlignmentFlag.AlignVCenter, element.text)
+            if element.element_type == "checkbox" and element.checked:
+                paint_tick(painter, QRectF(x, yy, size, size))
+        elif element.element_type == "panel":
+            painter.drawRect(int(x), int(y), int(w), int(h))
+        elif element.element_type == "label":
+            painter.setPen(QColor("#202938"))
+            painter.drawText(int(x), int(y), int(w), int(h), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, element.text or "Label")
+        elif element.element_type == "line":
+            if h > w:
+                painter.drawLine(int(x+w/2), int(y), int(x+w/2), int(y+h))
+            else:
+                painter.drawLine(int(x), int(y+h/2), int(x+w), int(y+h/2))
+
+    def _paint_drag_outline(self, painter: QPainter) -> None:
+        """Outline where the components being moved or resized will go."""
         if self._component_drag_current is not None:
             x, y, width, height = self._component_drag_current
             painter.setPen(QPen(QColor("#2563EB"), 2, Qt.PenStyle.DashLine))
@@ -453,7 +464,8 @@ class DrawingCanvas(QWidget):
             else:
                 painter.drawRect(int(x), int(y), int(width), int(height))
 
-        # Selection outline, resize handles and the amber dot for components to review.
+    def _paint_marks(self, painter: QPainter) -> None:
+        """Draw the selection outline, resize handles and the dot on components to review."""
         for element in self.document.elements:
             if element.element_id == self.selected_id or element.element_id in self.selected_ids:
                 painter.setPen(QPen(QColor("#2563EB"), 2, Qt.PenStyle.DashLine))
@@ -469,7 +481,8 @@ class DrawingCanvas(QWidget):
                 painter.setPen(QPen(Qt.PenStyle.NoPen))
                 painter.setBrush(QColor("#D99A31"))
                 painter.drawEllipse(QPointF(element.x + element.width - 8, element.y + 8), 4, 4)
-        painter.restore()
+
+    def _paint_footer(self, painter: QPainter) -> None:
         footer_top = self._drawing_height()
         painter.fillRect(0, footer_top, self.width(), self.height() - footer_top, QColor("#FFFFFF"))
         painter.setPen(QPen(QColor("#E5E7EB"), 1))
