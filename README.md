@@ -10,7 +10,7 @@ The sketch is interpreted with OCR off. The button label and the search placehol
 
 ## What it does
 
-- Turns freehand strokes into components: panels, buttons, text fields, tables, lines and ellipses. Guesses it isn't sure about are marked for review rather than shown as certain.
+- Turns freehand strokes into components: panels, buttons, text fields, tables, lines and ellipses. Guesses it isn't sure about are marked for review, and you can accept or change them.
 - Optional OCR reads short English text written inside a shape (for example "Search" or "Email") and uses it to decide what the shape is.
 - Component tools for drawing a button, text field, label, table, chart and more directly, when you already know what you want.
 - Edit anything afterwards: change its type, label, placeholder, table cells or chart values, and move, resize, duplicate, align or multi-select it. Undo and redo work across edits.

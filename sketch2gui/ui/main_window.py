@@ -710,6 +710,8 @@ class MainWindow(QMainWindow):
                 else:
                     height = clamp(requested, 8.0, max(8.0, canvas_height - y))
                 updates = dict(x=x, y=y, width=width, height=height)
+            elif field == "confirmed":
+                updates = {field: True}
             elif field in ("text", "placeholder"):
                 updates = {field: str(value)}
             elif field == "chart_values":
@@ -756,7 +758,7 @@ class MainWindow(QMainWindow):
         current_index = next((i for i, e in enumerate(uncertain) if e.element_id == self.selected_id), -1)
         next_element = uncertain[(current_index + 1) % len(uncertain)]
         self.select_element(next_element.element_id)
-        self.statusBar().showMessage("Review this component's type in the Properties panel.", 3000)
+        self.statusBar().showMessage("Check this component. Choose Looks right in the Properties panel, or change its type.", 3000)
 
     def delete_selected_element(self):
         if self._busy or not self.selected_ids:
