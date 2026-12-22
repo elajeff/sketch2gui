@@ -366,7 +366,7 @@ class MainWindowEditingTests(unittest.TestCase):
             project_path = Path(folder) / "existing.json"
             project_path.write_text("original", encoding="utf-8")
             previous_name = self.window.document.name
-            with patch("sketch2gui.ui.main_window.MAX_PROJECT_FILE_BYTES", 1), \
+            with patch("sketch2gui.project_file.MAX_PROJECT_FILE_BYTES", 1), \
                  patch("sketch2gui.ui.main_window.QFileDialog.getSaveFileName",
                        return_value=(str(project_path), "")), \
                  patch("sketch2gui.ui.main_window.QMessageBox.critical") as error:
@@ -1019,7 +1019,7 @@ class MainWindowEditingTests(unittest.TestCase):
         engine = Mock()
         engine.recognize.side_effect = RuntimeError("model inference failed")
         with (
-            patch("sketch2gui.ui.main_window.load_backend", return_value=engine),
+            patch("sketch2gui.ui.interpret.load_backend", return_value=engine),
             patch.object(QMessageBox, "warning") as warning,
         ):
             self.window.interpret_button.click()
