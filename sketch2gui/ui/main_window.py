@@ -334,6 +334,12 @@ class MainWindow(QMainWindow):
         delete_action.triggered.connect(self.delete_selected_element)
         self.addAction(delete_action)
 
+    def _commit_typing(self) -> None:
+        """Fields report their text when they lose focus, which shortcuts and closing don't cause."""
+        focused = self.focusWidget()
+        if focused is not None:
+            focused.clearFocus()
+
     def _has_unsaved_changes(self) -> bool:
         return self.document != self._saved_state
 
@@ -799,11 +805,13 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Drawing cleared.", 2500)
 
     def save_project(self):
+        self._commit_typing()
         if self._current_file is None:
             return self.save_project_as()
         return self._write_project(self._current_file)
 
     def save_project_as(self):
+        self._commit_typing()
         default = str(self._current_file or (Path.home() / "Sketch2GUI-project.json"))
         path, _ = QFileDialog.getSaveFileName(self, "Save Sketch2GUI project", default, "Sketch2GUI project (*.json)")
         if not path:
@@ -837,6 +845,7 @@ class MainWindow(QMainWindow):
     def open_project(self):
         if self._busy:
             return
+        self._commit_typing()
         path, _ = QFileDialog.getOpenFileName(self, "Open Sketch2GUI project", str(Path.home()), "Sketch2GUI project (*.json)")
         if not path:
             return
@@ -949,6 +958,7 @@ class MainWindow(QMainWindow):
         )
 
     def closeEvent(self, event):
+        self._commit_typing()
         if self._busy:
             answer = QMessageBox.question(self, "Recognition in progress", "OCR is still running. Close the app anyway?")
             if answer != QMessageBox.StandardButton.Yes:
