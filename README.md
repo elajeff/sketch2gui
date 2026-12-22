@@ -67,7 +67,7 @@ This builds `dist\Sketch2GUI` with PyInstaller and packages it as a ZIP with a S
 ## Limitations
 
 - Recognition is rule-based, so expect to correct some components; ambiguous boxes are flagged for review.
-- OCR results are suggestions. Its confidence scores come from the model and aren't calibrated probabilities.
+- OCR can misread handwriting, so check the text it fills in.
 - Exported layouts use fixed positions and don't resize their contents with the window.
 
 ## License
