@@ -297,6 +297,16 @@ class PreviewSurface(QWidget):
             self.text_edit_finished.emit(element_id, updated)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (isinstance(watched, QTableWidget)
+                and event.type() in (QEvent.Type.ShortcutOverride, QEvent.Type.KeyPress)
+                and event.key() == Qt.Key.Key_Delete):
+            # Claim Delete before the window shortcut removes the whole table.
+            if event.type() == QEvent.Type.ShortcutOverride:
+                event.accept()
+            else:
+                for item in watched.selectedItems():
+                    item.setText("")
+            return True
         if event.type() == QEvent.Type.MouseButtonPress:
             element_id = watched.property("element_id")
             if element_id:
