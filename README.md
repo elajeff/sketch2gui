@@ -10,7 +10,7 @@ The sketch is interpreted with OCR off. The button label and the search placehol
 
 ## What it does
 
-- Turns freehand strokes into components: panels, buttons, text fields, tables, lines and ellipses. Guesses it isn't sure about are marked for review, and you can accept or change them.
+- Turns freehand strokes into components: panels, buttons, text fields, checkboxes, tables, lines and ellipses. Guesses it isn't sure about are marked for review, and you can accept or change them.
 - Optional OCR reads short English text written inside a shape (for example "Search" or "Email") and uses it to decide what the shape is.
 - Component tools for drawing a button, text field, label, table, chart and more directly, when you already know what you want.
 - Edit anything afterwards: change its type, label, placeholder, table cells or chart values, and move, resize, duplicate, align or multi-select it. Undo and redo work across edits.
@@ -20,7 +20,7 @@ The sketch is interpreted with OCR off. The button label and the search placehol
 
 ## How recognition works
 
-A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with one line of writing a button, and a box with several things in it a panel. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
+A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with one line of writing a button, and a box with several things in it a panel. With OCR on, a small square with writing to its right becomes a checkbox. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
 
 OCR helps with the text inside shapes; it doesn't understand a whole interface. [docs/ocr-evaluation.md](docs/ocr-evaluation.md) compares the OCR setups that were tried and explains why PaddleOCR with binary preprocessing was chosen.
 
