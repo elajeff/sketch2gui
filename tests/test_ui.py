@@ -355,6 +355,19 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertFalse(self.window._has_unsaved_changes())
         self.assertFalse(self.window.undo_button.isEnabled())
 
+    def test_saving_while_reopening_the_current_file_loads_the_saved_work(self):
+        with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
+            project_path = Path(folder) / "same.json"
+            self.assertTrue(self.window._write_project(project_path))
+            self.element.text = "Changed"
+            with patch("sketch2gui.ui.main_window.QFileDialog.getOpenFileName",
+                       return_value=(str(project_path), "")), \
+                 patch("sketch2gui.ui.main_window.QMessageBox.warning",
+                       return_value=QMessageBox.StandardButton.Save):
+                self.window.open_project()
+
+            self.assertEqual(self.window.document.elements[0].text, "Changed")
+
     def test_close_can_be_cancelled_when_changes_are_unsaved(self):
         event = QCloseEvent()
         with patch("sketch2gui.ui.main_window.QMessageBox.warning",
@@ -399,6 +412,8 @@ class MainWindowEditingTests(unittest.TestCase):
             project_path.write_text('{"format":"sketch2gui","elements":{}}', encoding="utf-8")
             with patch("sketch2gui.ui.main_window.QFileDialog.getOpenFileName",
                        return_value=(str(project_path), "")), \
+                 patch("sketch2gui.ui.main_window.QMessageBox.warning",
+                       return_value=QMessageBox.StandardButton.Discard), \
                  patch("sketch2gui.ui.main_window.QMessageBox.critical") as show_error:
                 self.window.open_project()
 

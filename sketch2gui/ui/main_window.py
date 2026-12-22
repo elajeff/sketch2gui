@@ -731,12 +731,12 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Open Sketch2GUI project", str(Path.home()), "Sketch2GUI project (*.json)")
         if not path:
             return
+        if not self._confirm_save_changes("opening another project"):
+            return
         try:
             new_document = read_project(Path(path))
         except (OSError, ValueError, TypeError, OverflowError, RecursionError) as exc:
             QMessageBox.critical(self, "Could not open project", str(exc))
-            return
-        if not self._confirm_save_changes("opening another project"):
             return
         self._undo_stack.clear()
         self._redo_stack.clear()
