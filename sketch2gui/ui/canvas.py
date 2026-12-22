@@ -127,9 +127,7 @@ class DrawingCanvas(QWidget):
         if self.active_tool == "select":
             hit = self._element_at(point)
             if hit is None:
-                # Rounded widget coordinates can land just outside a corner.
-                # Keep resize handles usable at those edges without making the
-                # entire component hit box unnecessarily larger.
+                # Rounding can put a click just outside a corner, so handles accept nearby points.
                 resize_handle_tolerance = 12.0
                 for element in reversed(self.document.ordered_elements()):
                     corners = (
@@ -355,7 +353,6 @@ class DrawingCanvas(QWidget):
             painter.drawLine(x, 0, x, self.document.height)
         for y in range(0, self.document.height, 25):
             painter.drawLine(0, y, self.document.width, y)
-        # Original strokes remain visible as the provenance of recognition.
         pen = QPen(QColor("#202938"), 2.2, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
         for stroke in self.document.strokes:
             if not stroke.points:
@@ -387,7 +384,7 @@ class DrawingCanvas(QWidget):
             else:
                 painter.drawRect(int(min(x1, x2)), int(min(y1, y2)), int(abs(x2-x1)), int(abs(y2-y1)))
 
-        # Tool-created components are explicit model objects, not approximate ink.
+        # Recognized components are already visible as ink.
         for element in self.document.ordered_elements():
             if element.source_stroke_ids:
                 continue
@@ -438,7 +435,7 @@ class DrawingCanvas(QWidget):
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawRect(int(x), int(y), int(width), int(height))
 
-        # Low-confidence marks are subtle: a small amber dot, never flashing.
+        # Selection outline, resize handles and the amber dot for components to review.
         for element in self.document.elements:
             if element.element_id == self.selected_id or element.element_id in self.selected_ids:
                 painter.setPen(QPen(QColor("#2563EB"), 2, Qt.PenStyle.DashLine))
