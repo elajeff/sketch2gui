@@ -587,6 +587,22 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertIn("QFrame.Shape.HLine", source)
         self.assertIn("QFrame.Shape.VLine", source)
 
+    def test_line_drawn_at_the_edge_stays_on_the_canvas(self):
+        self.show_elements()
+        self.window.resize(1280, 800)
+        self.window.show()
+        self.app.processEvents()
+        self.window.drawing_tool_combo.setCurrentIndex(self.window.drawing_tool_combo.findData("line"))
+        canvas = self.window.canvas
+        scale, ox, oy = canvas._canvas_transform()
+        to_canvas = lambda x, y: QPoint(round(x * scale + ox), round(y * scale + oy))
+
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(798, 50))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(798, 300))
+
+        line = self.window.document.elements[0]
+        self.assertEqual(line.x + line.width, self.window.document.width)
+
     def test_converting_component_to_table_keeps_cell_edits_safe(self):
         self.window.select_element(self.element.element_id)
         self.window.change_element_property("element_type", "table")

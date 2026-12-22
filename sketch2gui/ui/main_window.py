@@ -555,6 +555,7 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage("Component limit reached for this project.", 4000)
             return
         self._snapshot()
+        self.document.keep_on_canvas(element)
         self.document.elements.append(element)
         self.selected_id = element.element_id
         self.selected_ids = {element.element_id}

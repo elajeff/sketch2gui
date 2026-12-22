@@ -275,6 +275,11 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(skipped, [True])
         self.assertTrue(all(element.element_type == "line" for element in found))
 
+    def test_recognized_line_at_the_edge_stays_on_the_canvas(self):
+        document = DesignDocument(strokes=[line(798, 100, 798, 300)])
+        element = recognize_sketch(document)[0]
+        self.assertEqual(element.x + element.width, document.width)
+
     def test_empty_document_returns_no_elements(self):
         self.assertEqual(recognize_sketch(DesignDocument()), [])
 

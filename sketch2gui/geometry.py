@@ -578,4 +578,7 @@ def recognize_sketch(
 
     elements.extend(_loose_shapes(shape_strokes, used_strokes))
     # Strokes that no element uses stay in the document as ink.
+    # Minimum sizes can push a shape drawn at the edge past it.
+    for element in elements:
+        document.keep_on_canvas(element)
     return elements
