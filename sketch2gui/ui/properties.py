@@ -161,15 +161,15 @@ class PropertiesPanel(QWidget):
             color = "#237A57"
         elif element.needs_review:
             options = ", ".join(TYPE_LABELS[x] for x in element.alternatives if x in TYPE_LABELS)
-            status = f"Needs review · heuristic confidence {element.confidence:.0%}"
+            status = f"Needs review · {element.confidence:.0%} confidence"
             if options:
                 status += f"\nOther possibilities: {options}"
             color = "#9A6816"
         else:
-            status = f"Higher-confidence guess · {element.confidence:.0%}"
+            status = f"Best guess · {element.confidence:.0%} confidence"
             color = "#667085"
         if element.ocr_confidence is not None:
-            status += f"\nOCR score: {element.ocr_confidence:.0%} (model-specific; not calibrated across engines)"
+            status += f"\nOCR score: {element.ocr_confidence:.0%}"
         self.confidence_label.setText(status)
         self.confidence_label.setStyleSheet(f"color:{color};")
         self._loading = False
