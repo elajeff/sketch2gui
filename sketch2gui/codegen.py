@@ -86,8 +86,6 @@ def generate_python(document: DesignDocument) -> str:
             "        painter.drawLine(left, top, left, bottom)",
             "        painter.drawLine(left, bottom, right, bottom)",
             "        if len(self.values) < 2:",
-            "            painter.setPen(QColor('#64748B'))",
-            "            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, 'Add 2+ values in Properties')",
             "            return",
             "        magnitude = max((abs(value) for value in self.values), default=0.0) or 1.0",
             "        values = [value / magnitude for value in self.values]",
