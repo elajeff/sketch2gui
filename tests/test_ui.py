@@ -169,8 +169,7 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_save_open_and_export_file_actions_preserve_the_design(self):
         self.window.document.strokes = [Stroke([(10, 15), (25, 30)], stroke_id="original-stroke")]
         self.window.document.elements = [UIElement(
-            "button", 40, 50, 140, 42, text="Open project", confirmed=True,
-            user_modified=True, source_stroke_ids=["original-stroke"],
+            "button", 40, 50, 140, 42, text="Open project", confirmed=True, source_stroke_ids=["original-stroke"],
         )]
         with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
             project_path = Path(folder) / "smoke-project.json"
@@ -179,7 +178,7 @@ class MainWindowEditingTests(unittest.TestCase):
                 self.window.save_project()
             saved = json.loads(project_path.read_text(encoding="utf-8"))
             self.assertEqual(saved["strokes"][0]["id"], "original-stroke")
-            self.assertTrue(saved["elements"][0]["user_modified"])
+            self.assertTrue(saved["elements"][0]["confirmed"])
 
             self.window.document.elements.clear()
             self.window._refresh_all()
@@ -705,8 +704,8 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(self.window.properties.x_spin.value(), 700)
 
     def test_no_op_alignment_preserves_redo_history(self):
-        first = UIElement("button", 20, 30, 100, 40, text="One", confirmed=True, user_modified=True)
-        second = UIElement("button", 20, 100, 100, 40, text="Two", confirmed=True, user_modified=True)
+        first = UIElement("button", 20, 30, 100, 40, text="One", confirmed=True)
+        second = UIElement("button", 20, 100, 100, 40, text="Two", confirmed=True)
         self.window.document.elements = [first, second]
         self.window._refresh_all()
         self.window.select_element(first.element_id)
