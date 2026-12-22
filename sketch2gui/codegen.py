@@ -187,7 +187,7 @@ def _element_code(element: UIElement, index: int) -> list[str]:
     t = element.element_type
     lines: list[str] = []
     if t == "button":
-        lines.append(f"        {widget} = QPushButton({element.text or 'Button'!r}, self)")
+        lines.append(f"        {widget} = QPushButton({(element.text or 'Button').replace('&', '&&')!r}, self)")
     elif t in ("text_field", "search_field"):
         lines.append(f"        {widget} = QLineEdit(self)")
         if element.text:
@@ -198,8 +198,9 @@ def _element_code(element: UIElement, index: int) -> list[str]:
             lines.append(f"        {widget}.setEchoMode(QLineEdit.EchoMode.Password)")
     elif t == "label":
         lines.append(f"        {widget} = QLabel({element.text or 'Label'!r}, self)")
+        lines.append(f"        {widget}.setTextFormat(Qt.TextFormat.PlainText)")
     elif t == "checkbox":
-        lines.append(f"        {widget} = QCheckBox({element.text or 'Option'!r}, self)")
+        lines.append(f"        {widget} = QCheckBox({(element.text or 'Option').replace('&', '&&')!r}, self)")
         if element.checked:
             lines.append(f"        {widget}.setChecked(True)")
     elif t == "dropdown":
@@ -224,7 +225,7 @@ def _element_code(element: UIElement, index: int) -> list[str]:
         lines.append(f"        {widget} = QFrame(self)")
         lines.append(f"        {widget}.setFrameShape(QFrame.Shape.StyledPanel)")
     elif t == "radio_button":
-        lines.append(f"        {widget} = QRadioButton({element.text or 'Option'!r}, self)")
+        lines.append(f"        {widget} = QRadioButton({(element.text or 'Option').replace('&', '&&')!r}, self)")
     elif t == "line":
         lines.append(f"        {widget} = QFrame(self)")
         orientation = "VLine" if element.height > element.width else "HLine"

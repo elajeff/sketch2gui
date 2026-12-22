@@ -61,6 +61,18 @@ class MainWindowEditingTests(unittest.TestCase):
             list(DEFAULT_DROPDOWN_OPTIONS),
         )
 
+    def test_component_text_is_shown_as_typed(self):
+        self.show_elements(UIElement("button", 20, 20, 160, 40, text="Q&A"),
+                           UIElement("label", 20, 80, 160, 30, text="<b>Name</b>"))
+        button, label = self.window.preview._widgets
+
+        # A single "&" would be taken as a keyboard shortcut and left out.
+        self.assertTrue(button.shortcut().isEmpty())
+        self.assertEqual(label.textFormat(), Qt.TextFormat.PlainText)
+        source = generate_python(self.window.document)
+        self.assertIn("QPushButton('Q&&A', self)", source)
+        self.assertIn("widget_2.setTextFormat(Qt.TextFormat.PlainText)", source)
+
     def test_component_type_edit_updates_review_preview_and_code(self):
         self.window.select_element(self.element.element_id)
         self.assertEqual(self.window.review_button.text(), "1 to review")
