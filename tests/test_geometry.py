@@ -314,6 +314,18 @@ class GeometryTests(unittest.TestCase):
         )
         self.assertEqual([len(element.source_stroke_ids) for element in elements], [len(word)])
 
+    def test_tall_writing_is_drawn_thicker_for_ocr(self):
+        images = []
+
+        def ocr(image):
+            images.append(image)
+            return SimpleNamespace(text="l", confidence=0.95)
+
+        recognize_sketch(DesignDocument(strokes=[line(60, 50, 60, 140), line(80, 50, 80, 140)]), ocr=ocr)
+        image = images[0].convert("L")
+        row = [image.getpixel((x, image.height // 2)) < 128 for x in range(image.width)]
+        self.assertGreaterEqual(sum(row), 2 * 0.03 * image.height)
+
     def test_empty_ocr_text_does_not_create_a_label(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),
