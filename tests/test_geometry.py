@@ -207,7 +207,7 @@ class GeometryTests(unittest.TestCase):
         self.assertAlmostEqual(elements[0].ocr_confidence, 0.20)
 
     def test_a_keyword_inside_a_longer_word_does_not_make_a_field(self):
-        outer = rectangle(20, 20, 320, 80)
+        outer = rectangle(20, 20, 180, 80)
         word = Stroke([(45, 41), (49, 46), (53, 42), (57, 47), (62, 41)])
         for text in ("Findings", "Research", "Emails"):
             with self.subTest(text=text):
@@ -216,6 +216,16 @@ class GeometryTests(unittest.TestCase):
                     ocr=lambda image: SimpleNamespace(text=text, confidence=0.9),
                 )
                 self.assertEqual(elements[0].element_type, "button")
+
+    def test_word_at_the_left_of_a_wide_box_is_a_field_hint(self):
+        box = rectangle(20, 20, 320, 60)
+        for x, expected in ((30, ("text_field", "", "Name", True)), (90, ("button", "Name", "", False))):
+            with self.subTest(x=x):
+                word = [line(x, 30, x, 50), line(x + 60, 30, x + 60, 50)]
+                element = recognize_sketch(
+                    DesignDocument(strokes=[box, *word]), ocr=lambda image: SimpleNamespace(text="Name", confidence=0.9),
+                )[0]
+                self.assertEqual((element.element_type, element.text, element.placeholder, element.needs_review), expected)
 
     def test_nested_rectangles_infer_panel_and_keep_child(self):
         outer = rectangle(10, 10, 400, 280)

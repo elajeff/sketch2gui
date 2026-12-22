@@ -450,10 +450,13 @@ def _classify_rectangle(bounds, has_nested: bool, contained: list[Stroke], rules
         # A button holds one line of writing that fills a good part of its height.
         return "panel", 0.60, ["button", "text_field"], "", None
 
+    # Writing on a button fills or centers in it. A hint starts at the left edge of a longer field.
+    left, _, right, _ = ink_bounds(contained)
+    looks_like_field = ratio >= 3.4 and left - x1 < width * 0.15 and x2 - right > width / 2
     crop = _interior_image(contained, bounds) if ocr else None
     read = _run_ocr(ocr, crop) if crop is not None else None
     if read is None:
-        if ratio >= 3.4:
+        if looks_like_field:
             return "text_field", 0.59, ["search_field", "button"], "", None
         return "button", 0.58, ["text_field", "panel"], "", None
 
@@ -463,6 +466,8 @@ def _classify_rectangle(bounds, has_nested: bool, contained: list[Stroke], rules
         guess = "search_field", 0.90, ["text_field", "button"]
     elif re.search(r"\b(email|password|username|enter text)\b", normal) and ratio > 2.0:
         guess = "text_field", 0.86, ["search_field", "button"]
+    elif text and looks_like_field:
+        guess = "text_field", 0.60, ["button", "search_field"]
     elif text:
         guess = "button", 0.78, ["label", "text_field"]
     else:
