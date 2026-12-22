@@ -217,6 +217,7 @@ class MainWindow(QMainWindow):
         self.canvas.stroke_added.connect(self.add_stroke)
         self.canvas.element_added.connect(self.add_created_element)
         self.canvas.element_geometry_changed.connect(self.commit_element_geometry)
+        self.canvas.selection_moved.connect(self.move_selection)
         self.canvas.selection_toggled.connect(self.toggle_selected_element)
         self.snap_checkbox.toggled.connect(lambda checked: setattr(self.canvas, "snap_enabled", bool(checked)))
         self.duplicate_button.clicked.connect(self.duplicate_selected_elements)
@@ -394,7 +395,25 @@ class MainWindow(QMainWindow):
         element.confirm()
         self.preview.update_geometry()
         self._refresh_all(rebuild_preview=False)
-        self.statusBar().showMessage("Component position or size updated.", 2200)
+        self.statusBar().showMessage("Component size updated.", 2200)
+
+    def move_selection(self, dx: float, dy: float):
+        """Move the selected components and what's inside selected panels, stopping at the page edge."""
+        moving = self.document.with_contents(self.selected_ids)
+        if not moving or self._busy:
+            return
+        dx = clamp(dx, -min(e.x for e in moving), self.document.width - max(e.x + e.width for e in moving))
+        dy = clamp(dy, -min(e.y for e in moving), self.document.height - max(e.y + e.height for e in moving))
+        if dx == dy == 0:
+            return
+        self._snapshot()
+        for element in moving:
+            self.document.place(element, element.x + dx, element.y + dy, element.width, element.height)
+            if element.element_id in self.selected_ids:
+                element.confirm()
+        self.preview.update_geometry()
+        self._refresh_all(rebuild_preview=False)
+        self.statusBar().showMessage(f"Moved {len(moving)} component(s).", 2200)
 
     def duplicate_selected_elements(self):
         if self._busy or not self.selected_ids:
