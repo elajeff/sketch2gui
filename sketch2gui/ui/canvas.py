@@ -7,7 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QFont
 from PySide6.QtWidgets import QWidget
 
 from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
-from .painting import paint_chart
+from .painting import paint_chart, paint_tick
 
 
 DRAWING_FOOTER_HEIGHT = 28
@@ -429,6 +429,8 @@ class DrawingCanvas(QWidget):
                     painter.drawEllipse(int(x), yy, size, size)
                 painter.drawText(int(x+size+6), int(y), max(0, int(w-size-6)), int(h),
                                  Qt.AlignmentFlag.AlignVCenter, element.text)
+                if element.element_type == "checkbox" and element.checked:
+                    paint_tick(painter, QRectF(x, yy, size, size))
             elif element.element_type == "panel":
                 painter.drawRect(int(x), int(y), int(w), int(h))
             elif element.element_type == "label":

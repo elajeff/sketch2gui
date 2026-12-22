@@ -99,6 +99,7 @@ class UIElement:
     table_rows: int = 3
     table_columns: int = 3
     table_cells: list[list[str]] = field(default_factory=list)
+    checked: bool = False
 
     def __post_init__(self) -> None:
         if self.element_type not in SUPPORTED_ELEMENT_TYPES:
@@ -173,6 +174,7 @@ class UIElement:
             "table_rows": self.table_rows,
             "table_columns": self.table_columns,
             "table_cells": [list(row) for row in self.table_cells],
+            "checked": self.checked,
         }
 
     @classmethod
@@ -200,7 +202,7 @@ class UIElement:
             ocr_confidence=(None if data.get("ocr_confidence") is None else float(data["ocr_confidence"])),
             chart_values=data.get("chart_values", []),
             table_rows=data.get("table_rows", 3), table_columns=data.get("table_columns", 3),
-            table_cells=data.get("table_cells", []),
+            table_cells=data.get("table_cells", []), checked=bool(data.get("checked", False)),
         )
 
 

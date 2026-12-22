@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
-from .painting import paint_chart
+from .painting import paint_chart, paint_tick
 
 
 class _ChartPreviewWidget(QWidget):
@@ -36,6 +36,21 @@ class _EllipsePreviewWidget(QWidget):
         painter.setPen(QPen(QColor("#64748B"), 1.5))
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawEllipse(self.rect().adjusted(1, 1, -1, -1))
+
+
+class _CheckBoxPreview(QCheckBox):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        # Fusion draws a near-white box outline in dark mode, which is lost on the white page.
+        self.setStyleSheet("QCheckBox::indicator { width:13px; height:13px; border:1px solid #8A94A6; }")
+
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        # Qt leaves the tick out once the box has its own style.
+        if self.isChecked():
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            paint_tick(painter, QRectF(0, (self.height() - 15) / 2, 15, 15))
 
 
 class _StrokePreviewLayer(QWidget):
@@ -181,9 +196,8 @@ class PreviewSurface(QWidget):
             widget.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
             widget.setStyleSheet("color:#172033; background:transparent;")
         elif t == "checkbox":
-            widget = QCheckBox(self)
-            # Fusion draws a near-white box outline in dark mode, which is lost on the white page.
-            widget.setStyleSheet("QCheckBox::indicator { width:13px; height:13px; border:1px solid #8A94A6; }")
+            widget = _CheckBoxPreview(self)
+            widget.setChecked(element.checked)
         elif t == "dropdown":
             widget = QComboBox(self)
             widget.addItems(DEFAULT_DROPDOWN_OPTIONS)

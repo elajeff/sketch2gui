@@ -712,6 +712,8 @@ class MainWindow(QMainWindow):
                 updates = dict(x=x, y=y, width=width, height=height)
             elif field == "confirmed":
                 updates = {field: True}
+            elif field == "checked":
+                updates = {field: bool(value)}
             elif field in ("text", "placeholder"):
                 updates = {field: str(value)}
             elif field == "chart_values":
