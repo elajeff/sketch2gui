@@ -1,8 +1,6 @@
 from __future__ import annotations
 
-import copy
 import importlib.util
-import math
 import time
 from pathlib import Path
 
@@ -17,9 +15,9 @@ from PySide6.QtWidgets import (
 from ..app_icon import load_app_icon
 from ..codegen import generate_python
 from ..models import (
-    DesignDocument, UIElement, Stroke, preserve_manual_edits, new_id, clamp,
+    DesignDocument, UIElement, Stroke, preserve_manual_edits, clamp,
     SUPPORTED_ELEMENT_TYPES, MAX_PROJECT_STROKES, MAX_PROJECT_ELEMENTS,
-    MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS, normalize_chart_values, resized_table,
+    MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS,
 )
 from ..project_file import read_project, write_project, write_text
 from ..sample_images import render_strokes, write_labeled_sample
@@ -386,24 +384,14 @@ class MainWindow(QMainWindow):
     def duplicate_selected_elements(self):
         if self._busy or not self.selected_ids:
             return
-        selected = [copy.deepcopy(e) for e in self.document.elements if e.element_id in self.selected_ids]
+        selected = [e for e in self.document.elements if e.element_id in self.selected_ids]
         if not selected:
             return
         if len(self.document.elements) + len(selected) > MAX_PROJECT_ELEMENTS:
             self.statusBar().showMessage("Duplicating these components would exceed the project component limit.", 4000)
             return
         self._snapshot()
-        # Shift the selection as one block, towards the side that has room.
-        dx = 20 if max(e.x + e.width for e in selected) + 20 <= self.document.width else -20
-        dy = 20 if max(e.y + e.height for e in selected) + 20 <= self.document.height else -20
-        created = []
-        for element in selected:
-            element.element_id = new_id()
-            element.source_stroke_ids = []
-            element.x = max(0.0, element.x + dx)
-            element.y = max(0.0, element.y + dy)
-            element.confirm()
-            created.append(element)
+        created = self.document.duplicates(selected)
         self.document.elements.extend(created)
         self.selected_ids = {e.element_id for e in created}
         self.selected_id = created[-1].element_id
@@ -419,35 +407,13 @@ class MainWindow(QMainWindow):
         if len(chosen) < 2:
             return
         anchor = next((element for element in chosen if element.element_id == self.selected_id), chosen[0])
-        mode = str(self.align_combo.currentData())
-        changes = []
-        for element in chosen:
-            if element.element_id == anchor.element_id:
-                continue
-            x, y = element.x, element.y
-            if mode == "left":
-                x = anchor.x
-            elif mode == "center_x":
-                x = anchor.x + (anchor.width - element.width) / 2
-            elif mode == "right":
-                x = anchor.x + anchor.width - element.width
-            elif mode == "top":
-                y = anchor.y
-            elif mode == "center_y":
-                y = anchor.y + (anchor.height - element.height) / 2
-            elif mode == "bottom":
-                y = anchor.y + anchor.height - element.height
-            if not (
-                0 <= x <= self.document.width - element.width
-                and 0 <= y <= self.document.height - element.height
-            ):
-                self.statusBar().showMessage(
-                    "The selection does not fit at that alignment. Move the anchor inward and try again.", 5000
-                )
-                return
-            if (x, y) != (element.x, element.y):
-                changes.append((element, x, y))
-
+        positions = self.document.aligned_positions(chosen, anchor, str(self.align_combo.currentData()))
+        if positions is None:
+            self.statusBar().showMessage(
+                "The selection does not fit at that alignment. Move the anchor inward and try again.", 5000
+            )
+            return
+        changes = [(element, x, y) for element, x, y in positions if (x, y) != (element.x, element.y)]
         if not changes:
             return
 
@@ -603,57 +569,16 @@ class MainWindow(QMainWindow):
         if element is None:
             return
 
-        try:
-            if field == "element_type":
-                if not isinstance(value, str) or value not in SUPPORTED_ELEMENT_TYPES or value == element.element_type:
-                    return
-                self._snapshot()
-                element.set_type(value)
-            elif field in ("x", "y", "width", "height"):
-                requested = float(value)
-                if not math.isfinite(requested):
-                    return
-                canvas_width = float(self.document.width)
-                canvas_height = float(self.document.height)
-                width = clamp(float(element.width), 8.0, canvas_width)
-                height = clamp(float(element.height), 8.0, canvas_height)
-                x = clamp(float(element.x), 0.0, max(0.0, canvas_width - width))
-                y = clamp(float(element.y), 0.0, max(0.0, canvas_height - height))
-
-                if field == "x":
-                    x = clamp(requested, 0.0, max(0.0, canvas_width - width))
-                elif field == "y":
-                    y = clamp(requested, 0.0, max(0.0, canvas_height - height))
-                elif field == "width":
-                    width = clamp(requested, 8.0, max(8.0, canvas_width - x))
-                else:
-                    height = clamp(requested, 8.0, max(8.0, canvas_height - y))
-                updates = dict(x=x, y=y, width=width, height=height)
-            elif field == "confirmed":
-                updates = {field: True}
-            elif field == "checked":
-                updates = {field: bool(value)}
-            elif field in ("text", "placeholder"):
-                updates = {field: str(value)}
-            elif field == "chart_values":
-                if element.element_type != "chart":
-                    return
-                updates = {field: normalize_chart_values(value)}
-            elif field in ("table_rows", "table_columns"):
-                if element.element_type != "table":
-                    return
-                rows, columns, cells = resized_table(
-                    value if field == "table_rows" else element.table_rows,
-                    value if field == "table_columns" else element.table_columns,
-                    element.table_cells,
-                )
-                updates = dict(table_rows=rows, table_columns=columns, table_cells=cells)
-            else:
+        if field == "element_type":
+            if value not in SUPPORTED_ELEMENT_TYPES or value == element.element_type:
                 return
-        except (TypeError, ValueError, OverflowError):
-            return
-
-        if field != "element_type":
+            self._snapshot()
+            element.set_type(value)
+        else:
+            try:
+                updates = self.document.edited_values(element, field, value)
+            except (TypeError, ValueError, OverflowError):
+                return
             if all(getattr(element, name) == new_value for name, new_value in updates.items()):
                 self.properties.set_element(element)
                 return
