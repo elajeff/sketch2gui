@@ -115,6 +115,18 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.review_button.click()
         self.assertEqual(self.window.selected_id, second.element_id)
 
+    def test_accepting_a_guess_confirms_it_without_changing_it(self):
+        self.window.select_element(self.element.element_id)
+        self.window.properties.accept_button.click()
+
+        self.assertTrue(self.element.confirmed)
+        self.assertEqual(self.element.element_type, "panel")
+        self.assertEqual(self.window.review_button.text(), "0 to review")
+        self.assertTrue(self.window.properties.accept_button.isHidden())
+
+        self.window.undo()
+        self.assertEqual(self.window.review_button.text(), "1 to review")
+
     def test_paddle_is_default_when_both_optional_packages_are_available(self):
         from sketch2gui.ui import main_window
 

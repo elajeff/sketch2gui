@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLabel, QComboBox, QLineEdit, QSpinBox, QGroupBox
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLabel, QComboBox, QLineEdit, QSpinBox, QGroupBox, QPushButton
 
 from ..models import MAX_CHART_VALUES, MAX_TABLE_SIZE, SUPPORTED_ELEMENT_TYPES, UIElement, normalize_chart_values
 
@@ -77,9 +77,13 @@ class PropertiesPanel(QWidget):
         self.confidence_label.setWordWrap(True)
         self.confidence_label.setStyleSheet("color:#667085;")
         outer.addWidget(self.confidence_label)
+        self.accept_button = QPushButton("Looks right")
+        self.accept_button.setToolTip("Keep this component as it is when you interpret the sketch again.")
+        outer.addWidget(self.accept_button)
         outer.addStretch(1)
 
         self.type_combo.currentIndexChanged.connect(self._type_changed)
+        self.accept_button.clicked.connect(lambda: self._send("confirmed", True))
         self.text_edit.editingFinished.connect(lambda: self._send("text", self.text_edit.text()))
         self.chart_values_edit.editingFinished.connect(self._chart_values_changed)
         self.table_rows_spin.valueChanged.connect(lambda value: self._send("table_rows", value))
@@ -126,6 +130,7 @@ class PropertiesPanel(QWidget):
         self._loading = True
         self._element_id = element.element_id if element else None
         enabled = element is not None
+        self.accept_button.setVisible(enabled and not element.confirmed)
         for control in (self.type_combo, self.text_edit, self.placeholder_edit,
                         self.x_spin, self.y_spin, self.width_spin, self.height_spin, self.chart_values_edit, self.table_rows_spin, self.table_columns_spin):
             control.setEnabled(enabled)
