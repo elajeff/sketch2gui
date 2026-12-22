@@ -234,6 +234,7 @@ class PreviewSurface(QWidget):
         if isinstance(widget, QLineEdit):
             widget.setText(element.text)
             widget.setPlaceholderText(element.placeholder or DEFAULT_PLACEHOLDER[element.element_type])
+            widget.setEchoMode(QLineEdit.EchoMode.Password if element.is_password else QLineEdit.EchoMode.Normal)
         elif isinstance(widget, QPushButton):
             widget.setText(element.text or "Button")
         elif isinstance(widget, QLabel):
