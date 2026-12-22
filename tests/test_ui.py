@@ -993,6 +993,21 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(self.window.review_button.text(), "0 to review")
         self.assertEqual(self.window.properties.confidence_label.text(), "Confirmed by you")
 
+    def test_delete_in_a_preview_table_clears_the_cell_and_keeps_the_table(self):
+        table = UIElement("table", 10, 10, 320, 200, table_cells=[["Name"]])
+        self.show_elements(table)
+        self.window.show()
+        self.window.activateWindow()
+        self.app.processEvents()
+        widget = self.window.preview.findChild(QTableWidget)
+        cell = widget.visualItemRect(widget.item(0, 0)).center()
+        QTest.mouseClick(widget.viewport(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, cell)
+
+        QTest.keyClick(widget, Qt.Key.Key_Delete)
+
+        self.assertEqual(self.window.document.elements, [table])
+        self.assertEqual(table.table_cells[0][0], "")
+
     def test_interpret_button_turns_canvas_strokes_into_reviewable_suggestions(self):
         self.show_elements()
         # Force geometry-only mode to keep the test deterministic and avoid
