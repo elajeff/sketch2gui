@@ -460,13 +460,6 @@ class DesignDocument:
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError("Project canvas dimensions must be integers between 200 and 3000") from exc
         strokes = [Stroke.from_dict(stroke) for stroke in strokes_data]
-        for stroke in strokes:
-            if any(
-                x < 0 or y < 0 or x > width or y > height
-                for x, y in stroke.points
-            ):
-                raise ValueError("Project stroke coordinates must lie within canvas bounds")
-
         elements = [UIElement.from_dict(element) for element in elements_data]
         if len({stroke.stroke_id for stroke in strokes}) != len(strokes):
             raise ValueError("Project contains duplicate stroke IDs")
