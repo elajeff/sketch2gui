@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..app_icon import load_app_icon
 from ..codegen import generate_python
+from ..layout import tidy
 from ..models import (
     DesignDocument, UIElement, Stroke, preserve_manual_edits, clamp,
     COMPONENT_NAMES, MAX_PROJECT_STROKES, MAX_PROJECT_ELEMENTS,
@@ -166,10 +167,13 @@ class MainWindow(QMainWindow):
         for label, key in (("Left", "left"), ("Center X", "center_x"), ("Right", "right"), ("Top", "top"), ("Center Y", "center_y"), ("Bottom", "bottom")):
             self.align_combo.addItem(label, key)
         self.align_button = QPushButton("Align")
+        self.tidy_button = QPushButton("Tidy up")
+        self.tidy_button.setToolTip("Line up components that are nearly in line and center them in their panel.")
         edit_row.addWidget(self.snap_checkbox)
         edit_row.addWidget(self.duplicate_button)
         edit_row.addWidget(self.align_combo, 1)
         edit_row.addWidget(self.align_button)
+        edit_row.addWidget(self.tidy_button)
         canvas_layout.addLayout(edit_row)
         canvas_layout.addWidget(self.canvas, 1)
         return canvas_frame
@@ -217,6 +221,7 @@ class MainWindow(QMainWindow):
         self.snap_checkbox.toggled.connect(lambda checked: setattr(self.canvas, "snap_enabled", bool(checked)))
         self.duplicate_button.clicked.connect(self.duplicate_selected_elements)
         self.align_button.clicked.connect(self.align_selected_elements)
+        self.tidy_button.clicked.connect(self.tidy_layout)
         self.preview.table_cell_changed.connect(self.update_table_cell)
         self.preview.selection_toggled.connect(self.toggle_selected_element)
         self.drawing_tool_combo.currentIndexChanged.connect(
@@ -355,6 +360,7 @@ class MainWindow(QMainWindow):
         self.delete_button.setEnabled(bool(self.selected_ids) and not self._busy)
         self.duplicate_button.setEnabled(bool(self.selected_ids) and not self._busy)
         self.align_button.setEnabled(len(self.selected_ids) >= 2 and not self._busy)
+        self.tidy_button.setEnabled(len(self.document.elements) >= 2 and not self._busy)
 
     def toggle_selected_element(self, element_id):
         if element_id is None:
@@ -434,6 +440,25 @@ class MainWindow(QMainWindow):
         self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Selected components aligned.", 2200)
 
+    def tidy_layout(self):
+        if self._busy:
+            return
+        bounds = tidy(self.document.elements)
+        changes = [(element, *bounds[element.element_id]) for element in self.document.elements
+                   if bounds[element.element_id] != (element.x, element.y, element.width, element.height)]
+        if not changes:
+            self.statusBar().showMessage("Everything already lines up.", 2200)
+            return
+
+        self._snapshot()
+        for element, x, y, width, height in changes:
+            x = clamp(x, 0, self.document.width - width)
+            y = clamp(y, 0, self.document.height - height)
+            self.document.place(element, x, y, width, height)
+        self.preview.update_geometry()
+        self._refresh_all(rebuild_preview=False)
+        self.statusBar().showMessage("Layout tidied. Undo brings the old positions back.", 5000)
+
     def update_table_cell(self, element_id: str, row: int, column: int, value: str):
         element = self.document.element(element_id)
         if element is None or element.element_type != "table" or self._busy:
@@ -474,7 +499,7 @@ class MainWindow(QMainWindow):
             self.clear_button, self.save_button, self.save_as_button, self.save_action, self.save_as_action,
             self.open_button, self.export_button, self.delete_button, self.sample_button,
             self.engine_combo, self.drawing_tool_combo, self.snap_checkbox,
-            self.duplicate_button, self.align_combo, self.align_button,
+            self.duplicate_button, self.align_combo, self.align_button, self.tidy_button,
         ):
             control.setEnabled(not busy)
         self._refresh_edit_controls()
