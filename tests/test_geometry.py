@@ -68,6 +68,11 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(outer_element.element_type, "table")
         self.assertEqual((outer_element.table_rows, outer_element.table_columns), (2, 2))
 
+    def test_tall_letters_in_a_box_do_not_make_a_table(self):
+        letters = [line(80, 46, 80, 74), line(92, 46, 92, 74), line(104, 55, 104, 74)]
+        elements = recognize_sketch(DesignDocument(strokes=[rectangle(40, 38, 160, 82), *letters]))
+        self.assertEqual([element.element_type for element in elements], ["button"])
+
     def test_multistroke_table_is_recognized_as_one_table(self):
         strokes = [
             line(50, 50, 250, 50), line(50, 150, 250, 150),
