@@ -57,6 +57,9 @@ class PropertiesPanel(QWidget):
         self.table_rows_spin.setRange(1, MAX_TABLE_SIZE)
         self.table_columns_spin = QSpinBox()
         self.table_columns_spin.setRange(1, MAX_TABLE_SIZE)
+        # Report a typed number once, not after every digit.
+        self.table_rows_spin.setKeyboardTracking(False)
+        self.table_columns_spin.setKeyboardTracking(False)
         table_form.addRow("Rows", self.table_rows_spin)
         table_form.addRow("Columns", self.table_columns_spin)
         outer.addWidget(table_box)
@@ -98,6 +101,7 @@ class PropertiesPanel(QWidget):
         spin = QSpinBox()
         spin.setRange(minimum, maximum)
         spin.setSingleStep(5)
+        spin.setKeyboardTracking(False)
         return spin
 
     def _chart_values_changed(self) -> None:
