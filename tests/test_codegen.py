@@ -193,7 +193,7 @@ class CodeGenerationTests(unittest.TestCase):
         source = generate_python(DesignDocument(elements=elements))
         ast.parse(source)
         self.assertIn("ChartWidget([2.0, 8.0, 4.0], self)", source)
-        self.assertIn("Add 2+ values in Properties", source)
+        self.assertNotIn("Properties", source)
         self.assertIn("EllipseWidget(self)", source)
 
     def test_table_export_uses_configured_dimensions_and_cells(self):
