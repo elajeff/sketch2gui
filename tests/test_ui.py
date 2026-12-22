@@ -807,6 +807,17 @@ class MainWindowEditingTests(unittest.TestCase):
                 self.assertFalse(self.window._undo_stack)
                 self.assertIn("does not fit", self.window.statusBar().currentMessage())
 
+    def test_typing_a_number_is_one_undo_step(self):
+        self.window.select_element(self.element.element_id)
+        spin = self.window.properties.x_spin
+        spin.selectAll()
+        QTest.keyClicks(spin, "250")
+        QTest.keyClick(spin, Qt.Key.Key_Return)
+
+        self.assertEqual(self.element.x, 250)
+        self.window.undo()
+        self.assertEqual(self.window.document.elements[0].x, 20)
+
     def test_clamped_property_displays_the_actual_position(self):
         button = UIElement("button", 700, 10, 100, 40)
         self.window.add_created_element(button)
