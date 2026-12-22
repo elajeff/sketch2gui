@@ -140,6 +140,10 @@ class UIElement:
     def needs_review(self) -> bool:
         return not self.confirmed and self.confidence < 0.68
 
+    @property
+    def is_password(self) -> bool:
+        return self.element_type == "text_field" and "password" in self.placeholder.lower()
+
     def confirm(self) -> None:
         """Mark the component as checked by the user, so interpreting again keeps it."""
         self.confirmed = True

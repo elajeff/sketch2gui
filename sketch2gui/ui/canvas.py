@@ -410,7 +410,8 @@ class DrawingCanvas(QWidget):
                 if element.element_type == "dropdown":
                     shown = DEFAULT_DROPDOWN_OPTIONS[0]
                 else:
-                    shown = element.text or element.placeholder or DEFAULT_PLACEHOLDER[element.element_type]
+                    text = "●" * len(element.text) if element.is_password else element.text
+                    shown = text or element.placeholder or DEFAULT_PLACEHOLDER[element.element_type]
                 painter.drawText(int(x+8), int(y), max(0, int(w-16)), int(h), Qt.AlignmentFlag.AlignVCenter, shown)
                 if element.element_type == "dropdown":
                     painter.drawText(int(x+w-22), int(y), 18, int(h), Qt.AlignmentFlag.AlignVCenter, "▾")
