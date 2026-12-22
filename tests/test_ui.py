@@ -13,6 +13,7 @@ from PySide6.QtGui import QCloseEvent, QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QMessageBox, QPushButton, QTableWidget
 
+from sketch2gui.codegen import generate_python
 from sketch2gui.geometry import recognize_sketch, stroke_bounds
 from sketch2gui.models import (
     DEFAULT_DROPDOWN_OPTIONS, MAX_CELL_CHARS, DesignDocument, Stroke, UIElement, preserve_manual_edits,
@@ -174,6 +175,22 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.properties.placeholder_edit.editingFinished.emit()
         self.assertEqual(self.window.preview._widgets[0].placeholderText(), "Find accounts")
         self.assertIn("Find accounts", self.window.code_editor.toPlainText())
+
+    def test_password_placeholder_hides_the_typed_text(self):
+        field = UIElement("text_field", 20, 90, 180, 36, placeholder="Email")
+        self.show_elements(field)
+        self.window.select_element(field.element_id)
+        for placeholder, mode in (("Confirm Password", QLineEdit.EchoMode.Password), ("Name", QLineEdit.EchoMode.Normal)):
+            with self.subTest(placeholder=placeholder):
+                self.window.properties.placeholder_edit.setText(placeholder)
+                self.window.properties.placeholder_edit.editingFinished.emit()
+
+                self.assertEqual(self.window.preview._widgets[0].echoMode(), mode)
+                namespace = {"__name__": "generated"}
+                exec(generate_python(self.window.document), namespace)
+                generated = namespace["GeneratedWindow"]()
+                self.addCleanup(generated.deleteLater)
+                self.assertEqual(generated.findChild(QLineEdit).echoMode(), mode)
 
     def test_delete_button_removes_selected_component_and_undo_restores_it(self):
         self.window.select_element(self.element.element_id)
