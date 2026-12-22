@@ -1,7 +1,7 @@
 from importlib.metadata import PackageNotFoundError
 
-from PyInstaller.utils.hooks import copy_metadata
 from paddlex.utils import deps
+from PyInstaller.utils.hooks import copy_metadata
 
 required = set(deps.BASE_DEP_SPECS)
 for extra in ("ocr", "ocr-core"):

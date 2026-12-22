@@ -7,18 +7,37 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QThreadPool, QTimer
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
-    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox,
-    QSplitter, QScrollArea, QFileDialog, QMessageBox, QInputDialog,
+    QCheckBox,
+    QComboBox,
+    QFileDialog,
     QFrame,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QScrollArea,
+    QSplitter,
+    QVBoxLayout,
+    QWidget,
 )
 
 from ..app_icon import load_app_icon
 from ..codegen import generate_python
 from ..layout import tidy
 from ..models import (
-    DesignDocument, UIElement, Stroke, preserve_manual_edits, clamp,
-    COMPONENT_NAMES, MAX_PROJECT_STROKES, MAX_PROJECT_ELEMENTS,
-    MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS,
+    COMPONENT_NAMES,
+    MAX_CELL_CHARS,
+    MAX_PROJECT_ELEMENTS,
+    MAX_PROJECT_POINTS,
+    MAX_PROJECT_STROKES,
+    MAX_STROKE_POINTS,
+    DesignDocument,
+    Stroke,
+    UIElement,
+    clamp,
+    preserve_manual_edits,
 )
 from ..project_file import read_project, write_project, write_text
 from ..sample_images import render_strokes, write_labeled_sample
@@ -27,7 +46,6 @@ from .code_view import CodeView
 from .interpret import InterpretWorker
 from .preview import PreviewSurface
 from .properties import PropertiesPanel
-
 
 # Batch source updates when rebuilding the code for dense ink can stall the editor.
 CODE_REFRESH_POINT_LIMIT = 10_000

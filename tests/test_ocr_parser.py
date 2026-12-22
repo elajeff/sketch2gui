@@ -1,4 +1,5 @@
 import unittest
+
 from sketch2gui.ocr.paddle_backend import _read_prediction
 
 

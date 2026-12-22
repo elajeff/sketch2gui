@@ -4,11 +4,19 @@ import unittest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtGui import QColor, QImage
 from PySide6.QtCore import QEvent
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtWidgets import (
-    QApplication, QPushButton, QLineEdit, QLabel, QCheckBox, QComboBox,
-    QTableWidget, QRadioButton, QFrame, QWidget,
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QRadioButton,
+    QTableWidget,
+    QWidget,
 )
 
 from sketch2gui.codegen import generate_python

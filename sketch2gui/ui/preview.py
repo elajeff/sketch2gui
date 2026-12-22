@@ -1,10 +1,21 @@
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, QObject, QEvent, Signal, QPointF, QRectF
-from PySide6.QtGui import QColor, QPainter, QPen, QPainterPath
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
-    QWidget, QPushButton, QLineEdit, QLabel, QCheckBox, QComboBox, QTableWidget,
-    QTableWidgetItem, QFrame, QRadioButton, QAbstractItemView, QStyledItemDelegate, QHeaderView,
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QFrame,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QPushButton,
+    QRadioButton,
+    QStyledItemDelegate,
+    QTableWidget,
+    QTableWidgetItem,
+    QWidget,
 )
 
 from ..models import DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
