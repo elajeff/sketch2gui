@@ -13,6 +13,8 @@ OCRCallable = Callable[[Any], Any]
 BoundedStroke = tuple[Stroke, tuple[float, float, float, float]]
 # Pairing every line with every other line becomes expensive on dense sketches.
 MAX_LINE_STROKES = 120
+# Share of the box a table line has to cross. Tall letters cover less.
+MIN_RULE_SPAN = 0.65
 
 
 def _limit_confidence_with_ocr(base_confidence: float, ocr_confidence: float | None) -> float:
@@ -99,7 +101,7 @@ def _contains(bounds: tuple[float, float, float, float], inner: tuple[float, flo
 def _horizontal_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) -> bool:
     x1, y1, x2, y2 = stroke_bounds(stroke)
     outer_w, outer_h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    return (x2 - x1 >= outer_w * 0.35 and (y2 - y1) <= max(6, outer_h * 0.09)
+    return (x2 - x1 >= outer_w * MIN_RULE_SPAN and (y2 - y1) <= max(6, outer_h * 0.09)
             and x1 > bounds[0] and x2 < bounds[2] and y1 > bounds[1] and y2 < bounds[3])
 
 
@@ -107,7 +109,7 @@ def _vertical_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) ->
     """Return whether a stroke looks like an internal vertical table divider."""
     x1, y1, x2, y2 = stroke_bounds(stroke)
     outer_w, outer_h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    return (y2 - y1 >= outer_h * 0.20 and (x2 - x1) <= max(6, outer_w * 0.09)
+    return (y2 - y1 >= outer_h * MIN_RULE_SPAN and (x2 - x1) <= max(6, outer_w * 0.09)
             and x1 > bounds[0] and x2 < bounds[2] and y1 > bounds[1] and y2 < bounds[3])
 
 
