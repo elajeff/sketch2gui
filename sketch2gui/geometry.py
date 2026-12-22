@@ -98,6 +98,10 @@ def _contains(bounds: tuple[float, float, float, float], inner: tuple[float, flo
     return a >= x1 + margin and b >= y1 + margin and c <= x2 - margin and d <= y2 - margin
 
 
+def _area(bounds: tuple[float, float, float, float]) -> float:
+    return (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
+
+
 def _is_letter(shape: Stroke, strokes: list[Stroke]) -> bool:
     """Tell a closed letter such as D or O from a small box or circle by the writing tight beside it."""
     x1, y1, x2, y2 = stroke_bounds(shape)
@@ -348,7 +352,7 @@ def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list
 def _detect_multistroke_rectangles(
     horizontal: list[BoundedStroke], vertical: list[BoundedStroke],
 ) -> tuple[list[UIElement], set[str]]:
-    """Group four separate axis-aligned strokes into a low-confidence box candidate."""
+    """Group four separate axis-aligned strokes into a box outline."""
     candidates = []
     for index, (top_stroke, top_box) in enumerate(horizontal):
         top_y = (top_box[1] + top_box[3]) / 2
@@ -500,62 +504,59 @@ def recognize_sketch(
         if result and (result[0] == "line" or not _is_letter(stroke, strokes)):
             shape_strokes.append((stroke, result[0], result[1], stroke_bounds(stroke)))
 
-    rectangles = [item for item in shape_strokes if item[1] == "rectangle"]
-    rectangle_ids = {item[0].stroke_id for item in rectangles}
-    ellipse_ids = {stroke.stroke_id for stroke, shape, _, _ in shape_strokes if shape == "ellipse"}
     elements: list[UIElement] = []
     used_strokes: set[str] = set()
+    # Outlines as (stroke ids, confidence, bounds), drawn in one stroke or as four lines.
+    boxes = [([stroke.stroke_id], confidence, bounds) for stroke, shape, confidence, bounds in shape_strokes
+             if shape == "rectangle"]
+    ellipse_ids = {stroke.stroke_id for stroke, shape, _, _ in shape_strokes if shape == "ellipse"}
     horizontal, vertical = _split_by_direction(strokes)
     if len(horizontal) + len(vertical) <= MAX_LINE_STROKES:
         tables, table_ids = _detect_multistroke_tables(strokes, horizontal, vertical)
-        boxes, box_ids = _detect_multistroke_rectangles(
+        outlines, _ = _detect_multistroke_rectangles(
             [entry for entry in horizontal if entry[0].stroke_id not in table_ids],
             [entry for entry in vertical if entry[0].stroke_id not in table_ids],
         )
         elements.extend(tables)
-        elements.extend(boxes)
-        used_strokes.update(table_ids | box_ids)
+        used_strokes.update(table_ids)
+        boxes.extend((box.source_stroke_ids, box.confidence, (box.x, box.y, box.x + box.width, box.y + box.height))
+                     for box in outlines)
     elif on_grouping_skipped is not None:
         on_grouping_skipped()
 
-    for shape_stroke, _shape, shape_conf, bounds in sorted(rectangles, key=lambda item: ((item[3][2]-item[3][0])*(item[3][3]-item[3][1])), reverse=True):
-        if shape_stroke.stroke_id in used_strokes:
-            continue
+    outline_ids = {stroke_id for ids, _, _ in boxes for stroke_id in ids}
+    for ids, shape_conf, bounds in sorted(boxes, key=lambda box: _area(box[2]), reverse=True):
         x1, y1, x2, y2 = bounds
-        width, height = x2 - x1, y2 - y1
-        nested = [item for item in rectangles
-                  if item[0].stroke_id != shape_stroke.stroke_id
-                  and _contains(bounds, item[3], margin=2)
-                  and (item[3][2] - item[3][0]) * (item[3][3] - item[3][1]) < width * height * 0.95]
-        nested_bounds = [item[3] for item in nested]
-        contained = [s for s in strokes if len(s.points) >= 2 and s.stroke_id != shape_stroke.stroke_id
-                     and s.stroke_id not in rectangle_ids
+        nested_bounds = [inner for _, _, inner in boxes
+                         if inner != bounds and _contains(bounds, inner, margin=2) and _area(inner) < _area(bounds) * 0.95]
+        contained = [s for s in strokes if len(s.points) >= 2
+                     and s.stroke_id not in outline_ids
                      and s.stroke_id not in used_strokes
                      and _contains(bounds, stroke_bounds(s), margin=1)
                      and not any(_contains(inner, stroke_bounds(s), margin=0) for inner in nested_bounds)]
         rules = [s for s in contained if _horizontal_rule(s, bounds)]
         vertical_rules = [s for s in contained if _vertical_rule(s, bounds)]
         element_type, confidence, alternatives, text, ocr_confidence = _classify_rectangle(
-            bounds, bool(nested), contained, rules, vertical_rules, ocr,
+            bounds, bool(nested_bounds), contained, rules, vertical_rules, ocr,
         )
 
         children_ids = [s.stroke_id for s in contained]
-        used_strokes.add(shape_stroke.stroke_id)
+        used_strokes.update(ids)
         used_strokes.update(children_ids)
         placeholder = (text or DEFAULT_PLACEHOLDER[element_type]) if element_type in DEFAULT_PLACEHOLDER else ""
         elements.append(UIElement(
-            element_type, x1, y1, width, height,
+            element_type, x1, y1, x2 - x1, y2 - y1,
             # A word written inside a field is its hint, not something the user typed.
             text="" if element_type in DEFAULT_PLACEHOLDER else text, placeholder=placeholder,
             confidence=min(confidence, shape_conf + 0.12), alternatives=alternatives,
-            confirmed=False, source_stroke_ids=[shape_stroke.stroke_id, *children_ids],
+            confirmed=False, source_stroke_ids=[*ids, *children_ids],
             ocr_confidence=ocr_confidence,
             table_rows=len(rules) + 1 if element_type == "table" else 3,
             table_columns=len(vertical_rules) + 1 if element_type == "table" else 3,
         ))
 
     if ocr:
-        labels = _ocr_labels(strokes, used_strokes | rectangle_ids | ellipse_ids, ocr)
+        labels = _ocr_labels(strokes, used_strokes | ellipse_ids, ocr)
         elements.extend(labels)
         used_strokes.update(stroke_id for label in labels for stroke_id in label.source_stroke_ids)
 
