@@ -161,8 +161,10 @@ class UIElement:
         elif previous_type == "table" and element_type != "table":
             self.table_cells = []
         self.element_type = element_type
-        if not self.placeholder and element_type in DEFAULT_PLACEHOLDER:
-            self.placeholder = self.text or DEFAULT_PLACEHOLDER[element_type]
+        if element_type in DEFAULT_PLACEHOLDER and previous_type not in DEFAULT_PLACEHOLDER:
+            # A label such as "Name" says what to type, so it isn't the field's content.
+            self.placeholder = self.text or self.placeholder or DEFAULT_PLACEHOLDER[element_type]
+            self.text = ""
         elif previous_type in DEFAULT_PLACEHOLDER and element_type not in DEFAULT_PLACEHOLDER:
             if not self.text and self.placeholder != DEFAULT_PLACEHOLDER[previous_type]:
                 self.text = self.placeholder
