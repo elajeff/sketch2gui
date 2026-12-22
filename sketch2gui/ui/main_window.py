@@ -16,7 +16,7 @@ from ..app_icon import load_app_icon
 from ..codegen import generate_python
 from ..models import (
     DesignDocument, UIElement, Stroke, preserve_manual_edits, clamp,
-    SUPPORTED_ELEMENT_TYPES, MAX_PROJECT_STROKES, MAX_PROJECT_ELEMENTS,
+    COMPONENT_NAMES, MAX_PROJECT_STROKES, MAX_PROJECT_ELEMENTS,
     MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS,
 )
 from ..project_file import read_project, write_project, write_text
@@ -579,7 +579,7 @@ class MainWindow(QMainWindow):
             return
 
         if field == "element_type":
-            if value not in SUPPORTED_ELEMENT_TYPES or value == element.element_type:
+            if value not in COMPONENT_NAMES or value == element.element_type:
                 return
             self._snapshot()
             element.set_type(value)
