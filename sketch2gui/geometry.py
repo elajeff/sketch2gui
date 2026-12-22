@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import math
 import re
+from bisect import bisect
 from collections.abc import Callable, Sequence
 from typing import Any, NamedTuple
 
@@ -189,10 +190,10 @@ def _axis_line_kind(stroke: Stroke) -> str | None:
     return None
 
 
-def _count_lines(positions: list[float], size: float) -> int:
-    """Count table lines, taking one that was traced twice as one."""
+def _table_lines(positions: list[float], size: float) -> list[float]:
+    """Return where the lines of a table are, taking one that was traced twice as one."""
     positions = sorted(positions)
-    return len(positions) - sum(b - a <= max(6.0, size * 0.035) for a, b in zip(positions, positions[1:]))
+    return positions[:1] + [b for a, b in zip(positions, positions[1:]) if b - a > max(6.0, size * 0.035)]
 
 
 def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, float]):
@@ -230,7 +231,7 @@ def _render_strokes(strokes: list[Stroke]):
     if bounds is None:
         return None
     left, top, right, bottom = bounds
-    if right - left < 5 or bottom - top < 4:
+    if max(right - left, bottom - top) < 5:
         return None
     pad = 10
     scale = min(3.0, 1380 / (right - left + 2 * pad), 300 / (bottom - top + 2 * pad))
@@ -421,6 +422,23 @@ def _run_ocr(ocr: OCRCallable, image) -> tuple[str, float | None] | None:
     return text, _normalize_ocr_confidence(getattr(result, "confidence", None))
 
 
+def _read_cells(writing: list[Stroke], rows: list[float], columns: list[float],
+                ocr: OCRCallable | None) -> tuple[list[list[str]], float]:
+    """Read the writing between the lines of a table, and how sure the least certain cell is."""
+    ink: dict[tuple[int, int], list[Stroke]] = {}
+    for stroke in writing:
+        x1, y1, x2, y2 = stroke_bounds(stroke)
+        ink.setdefault((bisect(rows, (y1 + y2) / 2), bisect(columns, (x1 + x2) / 2)), []).append(stroke)
+    cells = [[""] * (len(columns) + 1) for _ in range(len(rows) + 1)]
+    confidence = 0.82
+    for (row, column), strokes in ink.items():
+        image = _render_strokes(strokes) if ocr else None
+        text, score = (_run_ocr(ocr, image) if image is not None else None) or ("", None)
+        cells[row][column] = text
+        confidence = min(confidence, _limit_confidence_with_ocr(0.82, score if text else None))
+    return cells, confidence
+
+
 def _has_stacked_lines(strokes: list[Stroke]) -> bool:
     lines = [ink_bounds(group) for group in _cluster_text_strokes(strokes, set())]
     return any(upper[3] < lower[1] for upper in lines for lower in lines)
@@ -586,6 +604,17 @@ def recognize_sketch(
             bounds, bool(nested_bounds), contained, rules, vertical_rules, ocr,
         )
 
+        row_lines: list[float] = []
+        column_lines: list[float] = []
+        table_cells: list[list[str]] = []
+        if element_type == "table":
+            row_lines = _table_lines([sum(stroke_bounds(s)[1::2]) / 2 for s in rules], y2 - y1)
+            column_lines = _table_lines([sum(stroke_bounds(s)[::2]) / 2 for s in vertical_rules], x2 - x1)
+            # A circle in a cell is a zero or an O.
+            contained += [s for s in strokes if s.stroke_id in ellipse_ids and _is_inside(bounds, s)]
+            writing = [s for s in contained if s not in rules and s not in vertical_rules]
+            table_cells, confidence = _read_cells(writing, row_lines, column_lines, ocr)
+
         # Titles and shapes inside a panel are components of their own.
         children_ids = [] if element_type == "panel" else [s.stroke_id for s in contained]
         used_strokes.update(ids)
@@ -598,9 +627,9 @@ def recognize_sketch(
             confidence=min(confidence, shape_conf + 0.12), alternatives=alternatives,
             confirmed=False, source_stroke_ids=[*ids, *children_ids],
             ocr_confidence=ocr_confidence,
-            table_rows=_count_lines([stroke_bounds(s)[1] for s in rules], y2 - y1) + 1 if element_type == "table" else 3,
-            table_columns=_count_lines([stroke_bounds(s)[0] for s in vertical_rules], x2 - x1) + 1
-            if element_type == "table" else 3,
+            table_rows=len(row_lines) + 1 if element_type == "table" else 3,
+            table_columns=len(column_lines) + 1 if element_type == "table" else 3,
+            table_cells=table_cells,
         ))
         if contained:
             left, top, right, bottom = ink_bounds(contained)
