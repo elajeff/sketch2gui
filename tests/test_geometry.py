@@ -257,6 +257,13 @@ class GeometryTests(unittest.TestCase):
         elements = recognize_sketch(DesignDocument(strokes=[rectangle(68, 50, 90, 72), *letters]))
         self.assertEqual([element.element_type for element in elements], ["panel"])
 
+    def test_circle_with_a_gap_or_overlap_is_still_a_circle(self):
+        for turn in (0.92, 1.08):
+            with self.subTest(turn=turn):
+                points = [(200 + 80 * cos(2 * pi * turn * i / 40), 200 + 70 * sin(2 * pi * turn * i / 40)) for i in range(41)]
+                elements = recognize_sketch(DesignDocument(strokes=[Stroke(points)]))
+                self.assertEqual([e.element_type for e in elements], ["ellipse"])
+
     def test_ocr_can_create_label_from_strokes_outside_controls(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),
