@@ -49,9 +49,8 @@ def render_strokes(
 ):
     """Render every stroke into a white PNG-friendly image without cropping.
 
-    The output is tightly fitted to the stroke bounds plus padding. Large designs
-    are scaled down uniformly to stay within ``max_dimension``; content is never
-    truncated to a fixed width or height.
+    The image fits the stroke bounds plus padding. Large drawings are scaled down
+    to stay within ``max_dimension``.
     """
     stroke_list = list(strokes)
     bounds = ink_bounds(stroke_list)
@@ -71,9 +70,7 @@ def render_strokes(
     desired_width = content_width + padding * 2
     desired_height = content_height + padding * 2
 
-    # Apply one scale factor to both axes so the entire drawing fits without
-    # distortion. This replaces the old fixed 600 px height that clipped tall
-    # drawings after rendering them at 2x resolution.
+    # One scale for both axes keeps the proportions.
     actual_scale = min(scale, max_dimension / desired_width, max_dimension / desired_height)
     width = max(48, int(math.ceil(desired_width * actual_scale)))
     height = max(48, int(math.ceil(desired_height * actual_scale)))

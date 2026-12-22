@@ -182,6 +182,8 @@ def generate_python(document: DesignDocument) -> str:
         "",
     ]
     return "\n".join(imports + helper_classes + class_lines + tail)
+
+
 def _element_code(element: UIElement, index: int) -> list[str]:
     x, y, w, h = [max(0, int(round(v))) for v in (element.x, element.y, element.width, element.height)]
     widget = f"widget_{index}"
