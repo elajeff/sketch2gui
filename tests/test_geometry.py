@@ -102,6 +102,14 @@ class GeometryTests(unittest.TestCase):
         self.assertIn("button", elements[0].alternatives)
         self.assertFalse(any(element.element_type == "table" for element in elements))
 
+    def test_word_in_a_four_line_box_makes_a_button(self):
+        outline = [line(40, 38, 160, 38), line(40, 82, 160, 82), line(40, 38, 40, 82), line(160, 38, 160, 82)]
+        word = [Stroke([(x, 50), (x + 16, 50), (x, 70), (x + 16, 70)]) for x in (75, 98)]
+        elements = recognize_sketch(
+            DesignDocument(strokes=[*outline, *word]), ocr=lambda image: SimpleNamespace(text="ZZ", confidence=0.95),
+        )
+        self.assertEqual([(e.element_type, e.text) for e in elements], [("button", "ZZ")])
+
     def test_unrecognized_doodle_does_not_create_a_fake_panel(self):
         doodle = Stroke([(10, 20), (18, 13), (27, 20), (19, 28), (10, 20), (18, 13), (24, 17)])
         elements = recognize_sketch(DesignDocument(strokes=[doodle]))
