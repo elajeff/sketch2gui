@@ -33,8 +33,7 @@ def preprocess_for_paddle(image: Image.Image) -> Image.Image:
 class PaddleOCRBackend:
     name = "PaddleOCR PP-OCRv5 mobile English"
 
-    def __init__(self, *, preprocess: bool = True) -> None:
-        self.use_preprocessing = preprocess
+    def __init__(self) -> None:
         try:
             from paddleocr import TextRecognition
         except ImportError as exc:
@@ -48,8 +47,7 @@ class PaddleOCRBackend:
         start = time.perf_counter()
         with tempfile.TemporaryDirectory(prefix="sketch2gui-ocr-") as folder:
             path = Path(folder) / "text-line.png"
-            prepared = preprocess_for_paddle(image) if self.use_preprocessing else image.convert("RGB")
-            prepared.save(path)
+            preprocess_for_paddle(image).save(path)
             output = self._model.predict(input=str(path), batch_size=1)
         text, score = _read_prediction(output)
         return OCRResult(text=text, confidence=score,
