@@ -2,14 +2,11 @@ from __future__ import annotations
 
 import copy
 import importlib.util
-import json
 import math
-import os
-import tempfile
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QObject, QRunnable, QThreadPool, QTimer, Signal
+from PySide6.QtCore import Qt, QThreadPool, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QFont, QTextCursor
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox,
@@ -19,61 +16,22 @@ from PySide6.QtWidgets import (
 
 from ..app_icon import load_app_icon
 from ..codegen import generate_python
-from ..geometry import recognize_sketch
 from ..models import (
     DesignDocument, UIElement, Stroke, preserve_manual_edits, new_id, clamp,
     SUPPORTED_ELEMENT_TYPES, MAX_PROJECT_STROKES, MAX_PROJECT_ELEMENTS,
     MAX_STROKE_POINTS, MAX_PROJECT_POINTS, MAX_CELL_CHARS, normalize_chart_values, resized_table,
 )
-from ..ocr import load_backend
+from ..project_file import read_project, write_project, write_text
 from ..sample_images import render_strokes, write_labeled_sample
 from .canvas import DRAW_TOOL_NAMES, DrawingCanvas
+from .interpret import InterpretWorker
 from .preview import PreviewSurface
 from .properties import PropertiesPanel
 
 
-MAX_PROJECT_FILE_BYTES = 16 * 1024 * 1024
 # Batch source updates when rebuilding the code for dense ink can stall the editor.
 CODE_REFRESH_POINT_LIMIT = 10_000
 CODE_REFRESH_DELAY_MS = 150
-
-
-def _read_project_file(path: Path) -> dict:
-    """Read a project with a size limit before parsing its JSON contents."""
-    try:
-        with path.open("rb") as source:
-            raw = source.read(MAX_PROJECT_FILE_BYTES + 1)
-        if len(raw) > MAX_PROJECT_FILE_BYTES:
-            raise ValueError(
-                f"Project file exceeds the {MAX_PROJECT_FILE_BYTES // (1024 * 1024)} MiB size limit"
-            )
-        return json.loads(raw.decode("utf-8"))
-    except RecursionError as exc:
-        raise ValueError("Project JSON is nested too deeply to open safely") from exc
-    except UnicodeDecodeError as exc:
-        raise ValueError("Project file must be valid UTF-8 JSON") from exc
-
-
-def _atomic_write_text(target: Path, contents: str) -> None:
-    """Write text beside its destination, then replace it only after a full write."""
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path: Path | None = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=target.parent,
-            prefix=f".{target.name}.", suffix=".tmp", delete=False,
-        ) as temporary_file:
-            temporary_path = Path(temporary_file.name)
-            temporary_file.write(contents)
-        os.replace(temporary_path, target)
-        temporary_path = None
-    finally:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
-
-
-class WorkerSignals(QObject):
-    finished = Signal(object, object, bool)  # components, OCR or interpretation error, grouping skipped
 
 
 def _optional_modules_available(*module_names: str) -> bool:
@@ -92,45 +50,6 @@ def _paddle_dependencies_available() -> bool:
 def _trocr_dependencies_available() -> bool:
     """Expose the experimental TrOCR option only when its optional packages exist."""
     return _optional_modules_available("torch", "transformers")
-
-
-class InterpretWorker(QRunnable):
-    def __init__(self, document: DesignDocument, engine_name: str):
-        super().__init__()
-        self.document = document
-        self.engine_name = engine_name
-        self.signals = WorkerSignals()
-
-    def run(self):
-        ocr_error = None
-        grouping_skipped = False
-
-        def mark_grouping_skipped():
-            nonlocal grouping_skipped
-            grouping_skipped = True
-
-        try:
-            ocr_callable = None
-            if self.engine_name != "off":
-                backend = load_backend(self.engine_name)
-
-                def ocr_callable(image):
-                    nonlocal ocr_error
-                    if ocr_error is None:
-                        try:
-                            return backend.recognize(image)
-                        except Exception as exc:
-                            ocr_error = f"{type(exc).__name__}: {exc}"
-                    return None
-
-            result = recognize_sketch(
-                self.document, ocr=ocr_callable, on_grouping_skipped=mark_grouping_skipped,
-            )
-            if len(result) > MAX_PROJECT_ELEMENTS:
-                raise ValueError(f"Recognition produced more than {MAX_PROJECT_ELEMENTS} components")
-            self.signals.finished.emit(result, ocr_error, grouping_skipped)
-        except Exception as exc:
-            self.signals.finished.emit(None, f"{type(exc).__name__}: {exc}", False)
 
 
 class MainWindow(QMainWindow):
@@ -831,10 +750,7 @@ class MainWindow(QMainWindow):
         previous_name = self.document.name
         self.document.name = target.stem
         try:
-            contents = json.dumps(self.document.to_dict(), indent=2, ensure_ascii=False)
-            if len(contents.encode("utf-8")) > MAX_PROJECT_FILE_BYTES:
-                raise ValueError("Project exceeds the 16 MiB size limit. Reduce the design before saving.")
-            _atomic_write_text(target, contents)
+            write_project(target, self.document)
         except (OSError, TypeError, ValueError) as exc:
             self.document.name = previous_name
             QMessageBox.critical(self, "Could not save project", str(exc))
@@ -857,7 +773,7 @@ class MainWindow(QMainWindow):
         if not path:
             return
         try:
-            new_document = DesignDocument.from_dict(_read_project_file(Path(path)))
+            new_document = read_project(Path(path))
         except (OSError, ValueError, TypeError, OverflowError, RecursionError) as exc:
             QMessageBox.critical(self, "Could not open project", str(exc))
             return
@@ -880,7 +796,7 @@ class MainWindow(QMainWindow):
         if not path.lower().endswith(".py"):
             path += ".py"
         try:
-            _atomic_write_text(Path(path), generate_python(self.document))
+            write_text(Path(path), generate_python(self.document))
             self.statusBar().showMessage(f"Exported Python source to {path}", 4000)
         except (OSError, TypeError, ValueError) as exc:
             QMessageBox.critical(self, "Could not export Python", str(exc))
