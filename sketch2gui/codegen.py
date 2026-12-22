@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .models import DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement
+from .styles import WIDGET_STYLES
 
 
 def _format_stroke_assignment(strokes: list[Stroke]) -> list[str]:
@@ -60,6 +61,9 @@ def generate_python(document: DesignDocument) -> str:
                 if name not in widget_imports:
                     widget_imports.append(name)
     imports.extend(["from PySide6.QtWidgets import (", *(f"    {name}," for name in widget_imports), ")"])
+    imports.append("")
+    imports.extend(f'{element_type.upper()}_STYLE = """{style}"""' for element_type, style in WIDGET_STYLES.items()
+                   if element_type in element_types)
     imports.extend(("", ""))
 
     helper_classes: list[str] = []
@@ -169,6 +173,7 @@ def generate_python(document: DesignDocument) -> str:
         "",
         "if __name__ == '__main__':",
         "    app = QApplication(sys.argv)",
+        "    app.setStyle('Fusion')",
         "    app.styleHints().setColorScheme(Qt.ColorScheme.Light)",
         "    window = GeneratedWindow()",
         "    window.show()",
@@ -230,7 +235,7 @@ def _element_code(element: UIElement, index: int) -> list[str]:
     else:
         raise ValueError(f"Unsupported element type: {t}")
     lines.append(f"        {widget}.setGeometry({x}, {y}, {w}, {h})")
-    if t == "search_field":
-        lines.append(f"        {widget}.setStyleSheet('QLineEdit {{ padding-left: 8px; }}')")
+    if t in WIDGET_STYLES:
+        lines.append(f"        {widget}.setStyleSheet({t.upper()}_STYLE)")
     lines.append("")
     return lines

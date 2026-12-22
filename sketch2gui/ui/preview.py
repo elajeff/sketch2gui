@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..models import DEFAULT_PLACEHOLDER, MAX_CELL_CHARS, DesignDocument, UIElement
+from ..styles import WIDGET_STYLES
 from .painting import paint_chart, paint_tick
 
 
@@ -185,17 +186,14 @@ class PreviewSurface(QWidget):
         t = element.element_type
         if t == "button":
             widget = QPushButton(self)
-            widget.setStyleSheet("QPushButton { background:#2563EB; color:white; border:0; border-radius:5px; padding:4px 9px; }")
         elif t in ("text_field", "search_field"):
             widget = QLineEdit(self)
             widget.setReadOnly(True)
             widget.editingFinished.connect(lambda current=widget: self._finish_inline_edit(current))
-            widget.setStyleSheet("QLineEdit { border:1px solid #B8C1CF; border-radius:5px; padding:4px 8px; background:white; color:#172033; }")
         elif t == "label":
             widget = QLabel(self)
             widget.setTextFormat(Qt.TextFormat.PlainText)
             widget.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
-            widget.setStyleSheet("color:#172033; background:transparent;")
         elif t == "checkbox":
             widget = _CheckBoxPreview(self)
             widget.setChecked(element.checked)
@@ -212,7 +210,6 @@ class PreviewSurface(QWidget):
                 for column in range(element.table_columns):
                     widget.setItem(row, column, QTableWidgetItem(element.table_cells[row][column]))
             widget.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed | QAbstractItemView.EditTrigger.AnyKeyPressed)
-            widget.setStyleSheet("QTableWidget { gridline-color:#D7DDE5; background:white; color:#1F2933; } QHeaderView::section { background:#F2F4F7; color:#344054; border:none; border-right:1px solid #D7DDE5; border-bottom:1px solid #D7DDE5; padding:2px 4px; }")
         elif t == "chart":
             widget = _ChartPreviewWidget(element.chart_values, self)
         elif t == "ellipse":
@@ -220,12 +217,12 @@ class PreviewSurface(QWidget):
         elif t == "panel":
             widget = QFrame(self)
             widget.setFrameShape(QFrame.Shape.StyledPanel)
-            widget.setStyleSheet("QFrame { border:1px solid #B8C1CF; border-radius:4px; background:rgba(242,245,249,90); }")
         elif t == "radio_button":
             widget = QRadioButton(self)
         else:  # line
             widget = QFrame(self)
-            widget.setStyleSheet("QFrame { color:#9AA5B5; }")
+        if t in WIDGET_STYLES:
+            widget.setStyleSheet(WIDGET_STYLES[t])
         self._set_widget_text(widget, element)
         return widget
 

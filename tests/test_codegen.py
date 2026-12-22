@@ -189,6 +189,7 @@ class CodeGenerationTests(unittest.TestCase):
             image = QImage(window.size(), QImage.Format.Format_ARGB32)
             image.fill(QColor("white"))
             window.render(image)
+            self.assertEqual(image.pixelColor(110, 98), QColor("#2563EB"), "The button should look as it does in the preview")
             self.assertNotEqual(image.pixelColor(40, 25), QColor("white"))
             self.assertEqual(image.pixelColor(760, 550), QColor("white"))
         finally:
