@@ -235,6 +235,18 @@ class MainWindowEditingTests(unittest.TestCase):
             self.assertEqual(saved["strokes"][0]["id"], "later-stroke")
             self.assertFalse(self.window.isWindowModified())
 
+    def test_undo_after_saving_keeps_the_project_name(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.window.add_stroke(Stroke([(10, 15), (25, 30)]))
+            with patch("sketch2gui.ui.main_window.QFileDialog.getSaveFileName",
+                       return_value=(str(Path(folder) / "login.json"), "")):
+                self.window.save_project()
+
+        self.window.undo()
+
+        self.assertEqual(self.window.document.name, "login")
+        self.assertIn("setWindowTitle('login')", self.window.code_editor.toPlainText())
+
     def test_open_project_cancel_preserves_unsaved_changes(self):
         with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
             project_path = Path(folder) / "replacement.json"

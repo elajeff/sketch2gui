@@ -821,6 +821,9 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Could not save project", str(exc))
             return False
         self._current_file = target
+        # The name follows the file, so undo and redo mustn't bring back an old one.
+        for state in (*self._undo_stack, *self._redo_stack):
+            state.name = target.stem
         self._refresh_code()
         self._saved_state = self.document.snapshot()
         self._update_title()
