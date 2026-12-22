@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Qt, Signal, QPointF, QRectF
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QFont
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from ..models import COMPONENT_NAMES, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
 from .painting import paint_chart, paint_tick
-
 
 DRAWING_FOOTER_HEIGHT = 28
 DRAW_TOOL_NAMES = {

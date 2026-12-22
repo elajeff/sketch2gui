@@ -1,9 +1,10 @@
-import os
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
+
 from PIL import Image
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

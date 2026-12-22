@@ -1,0 +1,13 @@
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+# E501: many existing lines are longer than 120.
+# B905: most zip() calls pair each point with the next, so the lengths differ on purpose.
+ignore = ["E501", "B905"]
+
+[tool.ruff.lint.per-file-ignores]
+# The tests call their closures inside the loop that defines them, and use lambdas as short fakes.
+"tests/*" = ["B023", "E731"]

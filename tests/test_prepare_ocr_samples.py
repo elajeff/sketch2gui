@@ -1,4 +1,5 @@
 import unittest
+
 from tools.ocr.prepare_ocr_samples import map_display_rect_to_image, safe_stem
 
 

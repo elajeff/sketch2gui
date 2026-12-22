@@ -1,4 +1,5 @@
 from math import cos, pi, sin
+
 from sketch2gui.models import Stroke
 
 

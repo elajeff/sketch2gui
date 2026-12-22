@@ -1,11 +1,11 @@
 """Shared, serializable design model used by the canvas, preview, and code generator."""
 from __future__ import annotations
 
-from collections.abc import Sequence
-from dataclasses import dataclass, field, replace
 import copy
 import math
-from typing import Any, Iterator
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field, replace
+from typing import Any
 from uuid import uuid4
 
 # Every component type and the name shown for it.
@@ -74,7 +74,7 @@ class Stroke:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "Stroke":
+    def from_dict(cls, data: dict[str, Any]) -> Stroke:
         if not isinstance(data, dict):
             raise ValueError("Each project stroke must be a JSON object")
         points = data.get("points", [])
@@ -198,7 +198,7 @@ class UIElement:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "UIElement":
+    def from_dict(cls, data: dict[str, Any]) -> UIElement:
         if not isinstance(data, dict):
             raise ValueError("Each project element must be a JSON object")
         bounds = data.get("bounds") or data
@@ -341,7 +341,7 @@ class DesignDocument:
     elements: list[UIElement] = field(default_factory=list)
     name: str = "Untitled sketch"
 
-    def snapshot(self) -> "DesignDocument":
+    def snapshot(self) -> DesignDocument:
         # Strokes are immutable and can be shared by the editor, worker and history.
         return replace(self, strokes=self.strokes.copy(), elements=copy.deepcopy(self.elements))
 
@@ -448,7 +448,7 @@ class DesignDocument:
         return (stroke for stroke in self.strokes if stroke.stroke_id not in claimed)
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "DesignDocument":
+    def from_dict(cls, data: dict[str, Any]) -> DesignDocument:
         if not isinstance(data, dict):
             raise ValueError("Project data must be a JSON object")
         if data.get("format") not in (None, "sketch2gui"):
