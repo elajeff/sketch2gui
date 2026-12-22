@@ -26,6 +26,10 @@ OCR helps with the text inside shapes; it doesn't understand a whole interface. 
 
 ## Running it
 
+Download the Windows ZIP from the [latest release](https://github.com/elajeff/sketch2gui/releases/latest), extract it and run `Sketch2GUI.exe`. You don't need Python. The ZIP is about 280 MB because it includes the OCR runtime; the OCR model downloads the first time you use it. The build isn't signed, so Windows may warn you the first time you open it.
+
+### From source
+
 You need Windows and 64-bit Python 3.13. Double-click `run.bat`: it creates `.venv`, installs the app and the PaddleOCR dependencies and starts it. The first setup can take a few minutes because the OCR runtime is large, and the OCR model downloads the first time you use it.
 
 Or from PowerShell:
