@@ -70,6 +70,11 @@ class ModelTests(unittest.TestCase):
         restored = UIElement.from_dict(element.to_dict())
         self.assertTrue(restored.confirmed)
 
+    def test_a_field_hint_becomes_the_label_of_a_button(self):
+        element = UIElement("search_field", 0, 0, 200, 40, placeholder="Find")
+        element.set_type("button")
+        self.assertEqual(element.text, "Find")
+
     def test_invalid_element_type_is_rejected(self):
         with self.assertRaises(ValueError):
             UIElement("not-a-widget", 0, 0, 100, 30)
