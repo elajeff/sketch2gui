@@ -293,6 +293,54 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(len(labels), 2)
         self.assertFalse(any(element.element_type == "line" for element in elements))
 
+    def test_box_is_found_however_many_strokes_it_takes(self):
+        drawings = {
+            "left side, then the rest": [line(143, 379, 145, 432), Stroke([(146, 380), (328, 375), (326, 430), (138, 429)])],
+            "two corners": [Stroke([(140, 430), (140, 380), (330, 382)]), Stroke([(334, 378), (328, 430), (146, 432)])],
+            "one side in two pieces": [line(140, 380, 230, 382), line(236, 380, 330, 380), line(140, 384, 142, 430),
+                                       Stroke([(330, 384), (330, 430), (144, 432)])],
+        }
+        for name, strokes in drawings.items():
+            with self.subTest(name):
+                elements = recognize_sketch(DesignDocument(strokes=strokes))
+                self.assertEqual([len(e.source_stroke_ids) for e in elements], [len(strokes)])
+                self.assertNotEqual(elements[0].element_type, "line")
+
+    def test_field_and_table_line_inside_a_box_drawn_in_two_strokes(self):
+        outline = [line(60, 40, 62, 300), Stroke([(60, 42), (460, 40), (458, 300), (64, 302)])]
+        field = [line(100, 80, 100, 130), Stroke([(102, 80), (400, 82), (400, 130), (100, 130)])]
+        elements = recognize_sketch(DesignDocument(strokes=[*outline, *field]))
+        self.assertEqual(sorted(e.element_type for e in elements), ["panel", "text_field"])
+
+        lines = [line(56, 130, 464, 128), line(62, 215, 450, 216), line(260, 36, 262, 306)]
+        elements = recognize_sketch(DesignDocument(strokes=[*outline, *lines]))
+        self.assertEqual([(e.element_type, e.table_rows, e.table_columns) for e in elements], [("table", 3, 2)])
+
+    def test_small_checkbox_drawn_as_four_loose_lines(self):
+        loose_corners = [line(72, 61, 90, 60), line(66, 80, 92, 79), line(70, 62, 70, 84), line(90, 55, 90, 83)]
+        letter_near = [line(71, 60, 97, 59), line(75, 85, 97, 84), line(70, 62, 71, 84), line(93, 61, 95, 86)]
+        word = [line(103, 60, 103, 86), *(Stroke([(x, 72), (x + 12, 66), (x + 8, 84)]) for x in (110, 128, 146))]
+        for square in (loose_corners, letter_near):
+            elements = recognize_sketch(
+                DesignDocument(strokes=[*square, *word]), ocr=lambda image: SimpleNamespace(text="Read", confidence=0.95),
+            )
+            self.assertEqual([(e.element_type, e.checked) for e in elements], [("checkbox", False)])
+
+    def test_lines_of_a_large_table_are_not_more_boxes(self):
+        outline = [line(60, 40, 60, 360), Stroke([(60, 40), (540, 40), (540, 360), (60, 360)])]
+        rows = [line(62, y, 538, y) for y in range(80, 360, 40)]
+        columns = [line(x, 42, x, 358) for x in range(120, 540, 60)]
+        elements = recognize_sketch(DesignDocument(strokes=[*outline, *rows, *columns]))
+        self.assertEqual([(e.element_type, e.table_rows, e.table_columns) for e in elements], [("table", 8, 8)])
+
+    def test_capital_letters_side_by_side_are_not_a_box(self):
+        letter_e = [line(60, 50, 60, 90), line(60, 50, 84, 50), line(60, 70, 80, 70), line(60, 90, 84, 90)]
+        letter_f = [line(88, 50, 88, 90), line(88, 50, 112, 50), line(88, 70, 106, 70)]
+        elements = recognize_sketch(
+            DesignDocument(strokes=[*letter_e, *letter_f]), ocr=lambda image: SimpleNamespace(text="EF", confidence=0.95),
+        )
+        self.assertEqual([e.element_type for e in elements], ["label"])
+
     def test_round_letter_joins_word_but_distant_circle_remains(self):
         strokes = [
             Stroke([(30, 30), (35, 110)]),
