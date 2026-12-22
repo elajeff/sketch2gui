@@ -15,8 +15,8 @@ BoundedStroke = tuple[Stroke, tuple[float, float, float, float]]
 MAX_LINE_STROKES = 120
 # Share of the box a table line has to cross. Tall letters cover less.
 MIN_RULE_SPAN = 0.65
-# Larger squares are containers.
-MAX_CHECKBOX_SIZE = 40
+# Height of a checkbox compared with its label. Larger squares are containers.
+MAX_CHECKBOX_SCALE = 1.7
 
 
 def _limit_confidence_with_ocr(base_confidence: float, ocr_confidence: float | None) -> float:
@@ -136,17 +136,14 @@ def _is_letter(shape: Stroke, strokes: list[Stroke]) -> bool:
     return spans[0][0] - x2 <= usual_gap + writing_height * 0.12
 
 
-def _is_checkbox_square(width: float, height: float) -> bool:
-    return max(width, height) <= MAX_CHECKBOX_SIZE and min(width, height) >= max(width, height) * 0.7
-
-
 def _is_inside(bounds: tuple[float, float, float, float], stroke: Stroke) -> bool:
+    """Ink often touches or crosses the outline, so most of it has to be inside, not all."""
     x1, y1, x2, y2 = bounds
     a, b, c, d = stroke_bounds(stroke)
-    if _is_checkbox_square(x2 - x1, y2 - y1):
-        # A tick often sticks out of its square.
-        return x1 < (a + c) / 2 < x2 and y1 < (b + d) / 2 < y2 and d - b < (y2 - y1) * 2
-    return _contains(bounds, (a, b, c, d))
+    if c < x1 or a > x2 or d < y1 or b > y2:
+        return False
+    inside = sum(x1 <= x <= x2 and y1 <= y <= y2 for x, y in stroke.points)
+    return inside >= len(stroke.points) * 0.6
 
 
 def _horizontal_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) -> bool:
@@ -512,17 +509,19 @@ def _ocr_labels(strokes: list[Stroke], enclosed_ids: set[str], ocr: OCRCallable)
     return labels
 
 
-def _join_checkboxes(elements: list[UIElement]) -> list[UIElement]:
+def _join_checkboxes(elements: list[UIElement], filled_ids: set[str]) -> list[UIElement]:
     """Turn a small square and the label to its right into one checkbox."""
     joined: set[str] = set()
     for square in elements:
-        if square.element_type not in ("panel", "button") or not _is_checkbox_square(square.width, square.height):
+        if (square.element_type not in ("panel", "button")
+                or not 0.6 <= square.width / square.height <= 1.7):
             continue
         middle = square.y + square.height / 2
         right = square.x + square.width
         label = min(
             (e for e in elements if e.element_type == "label" and e.element_id not in joined
-             and e.y <= middle <= e.y + e.height and square.x < e.x <= right + MAX_CHECKBOX_SIZE),
+             and square.height <= e.height * MAX_CHECKBOX_SCALE
+             and e.y <= middle <= e.y + e.height and square.x < e.x <= right + e.height * 2),
             key=lambda e: e.x, default=None,
         )
         if label is None:
@@ -530,6 +529,7 @@ def _join_checkboxes(elements: list[UIElement]) -> list[UIElement]:
         joined.add(label.element_id)
         top, bottom = min(square.y, label.y), max(square.y + square.height, label.y + label.height)
         square.element_type, square.text = "checkbox", label.text
+        square.checked = square.element_id in filled_ids
         square.y, square.width, square.height = top, label.x + label.width - square.x, bottom - top
         square.confidence, square.ocr_confidence = label.confidence, label.ocr_confidence
         square.alternatives = []
@@ -571,6 +571,7 @@ def recognize_sketch(
 
     elements: list[UIElement] = []
     used_strokes: set[str] = set()
+    filled_ids: set[str] = set()
     # Outlines as (stroke ids, confidence, bounds), drawn in one stroke or as four lines.
     boxes = [([stroke.stroke_id], confidence, bounds) for stroke, shape, confidence, bounds in shape_strokes
              if shape == "rectangle"]
@@ -619,14 +620,15 @@ def recognize_sketch(
             ocr_confidence=ocr_confidence,
             table_rows=len(rules) + 1 if element_type == "table" else 3,
             table_columns=len(vertical_rules) + 1 if element_type == "table" else 3,
-            checked=bool(contained) and _is_checkbox_square(x2 - x1, y2 - y1),
         ))
+        if contained:
+            filled_ids.add(elements[-1].element_id)
 
     if ocr:
         labels = _ocr_labels(strokes, used_strokes | ellipse_ids, ocr)
         elements.extend(labels)
         used_strokes.update(stroke_id for label in labels for stroke_id in label.source_stroke_ids)
-        elements = _join_checkboxes(elements)
+        elements = _join_checkboxes(elements, filled_ids)
 
     elements.extend(_loose_shapes(shape_strokes, used_strokes))
     # Strokes that no element uses stay in the document as ink.
