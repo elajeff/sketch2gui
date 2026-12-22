@@ -411,7 +411,11 @@ class DrawingCanvas(QWidget):
                 painter.drawText(int(x), int(y), int(w), int(h), Qt.AlignmentFlag.AlignCenter, element.text or "Button")
             elif element.element_type in ("text_field", "search_field", "dropdown"):
                 painter.drawRoundedRect(int(x), int(y), int(w), int(h), 4, 4)
-                painter.drawText(int(x+8), int(y), max(0, int(w-16)), int(h), Qt.AlignmentFlag.AlignVCenter, element.placeholder or DEFAULT_PLACEHOLDER.get(element.element_type, DEFAULT_DROPDOWN_OPTIONS[0]))
+                if element.element_type == "dropdown":
+                    shown = DEFAULT_DROPDOWN_OPTIONS[0]
+                else:
+                    shown = element.text or element.placeholder or DEFAULT_PLACEHOLDER[element.element_type]
+                painter.drawText(int(x+8), int(y), max(0, int(w-16)), int(h), Qt.AlignmentFlag.AlignVCenter, shown)
                 if element.element_type == "dropdown":
                     painter.drawText(int(x+w-22), int(y), 18, int(h), Qt.AlignmentFlag.AlignVCenter, "▾")
             elif element.element_type in ("checkbox", "radio_button"):
