@@ -87,6 +87,11 @@ class ModelTests(unittest.TestCase):
         element.set_type("button")
         self.assertEqual(element.text, "Find")
 
+    def test_a_button_label_becomes_only_the_hint_of_a_field(self):
+        element = UIElement("button", 0, 0, 200, 40, text="Name")
+        element.set_type("text_field")
+        self.assertEqual((element.text, element.placeholder), ("", "Name"))
+
     def test_invalid_element_type_is_rejected(self):
         with self.assertRaises(ValueError):
             UIElement("not-a-widget", 0, 0, 100, 30)
