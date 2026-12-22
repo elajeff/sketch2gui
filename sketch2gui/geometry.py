@@ -61,14 +61,14 @@ def _line_straightness(stroke: Stroke) -> float:
     return direct / max(travel, 1e-6)
 
 
-def _corner_gap(stroke: Stroke) -> float:
-    """Average distance from the bounding box corners to the stroke, in half widths and heights."""
+def _corner_gaps(stroke: Stroke) -> list[float]:
+    """Distance from each bounding box corner to the stroke, in half widths and heights."""
     x1, y1, x2, y2 = stroke_bounds(stroke)
     rx, ry = (x2 - x1) / 2, (y2 - y1) / 2
-    return sum(
+    return [
         min(math.hypot((x - corner_x) / rx, (y - corner_y) / ry) for x, y in stroke.points)
         for corner_x in (x1, x2) for corner_y in (y1, y2)
-    ) / 4
+    ]
 
 
 def classify_stroke(stroke: Stroke) -> tuple[str, float] | None:
@@ -83,7 +83,7 @@ def classify_stroke(stroke: Stroke) -> tuple[str, float] | None:
         if width < 14 or height < 14:
             return None
         # The gap is about 0.41 for an ellipse and close to 0 for a box, even a shaky one.
-        corner_gap = _corner_gap(stroke)
+        corner_gap = sum(_corner_gaps(stroke)) / 4
         if corner_gap >= 0.35:
             return "ellipse", 0.85
         return "rectangle", 0.88 if corner_gap < 0.20 else 0.70
@@ -103,24 +103,35 @@ def _area(bounds: tuple[float, float, float, float]) -> float:
 
 
 def _is_letter(shape: Stroke, strokes: list[Stroke]) -> bool:
-    """Tell a closed letter such as D or O from a small box or circle by the writing tight beside it."""
-    x1, y1, x2, y2 = stroke_bounds(shape)
+    """Tell a closed letter such as D or O from a drawn box or circle by how it sits in its line of writing."""
+    x1, y1, x2, y2 = bounds = stroke_bounds(shape)
     height = y2 - y1
-    if x2 - x1 > height * 1.5:
+    # No letter reaches all four corners of its bounds.
+    if x2 - x1 > height * 1.5 or max(_corner_gaps(shape)) < 0.25:
         return False
-    for other in strokes:
-        a, b, c, d = stroke_bounds(other)
-        if len(other.points) < 2 or _contains((x1, y1, x2, y2), (a, b, c, d), margin=0):
+    spans: list[list[float]] = []
+    writing_height = 0.0
+    for a, b, c, d in sorted(stroke_bounds(other) for other in strokes if len(other.points) >= 2):
+        on_this_line = d - b <= height * 3.5 and (y1 <= (b + d) / 2 <= y2 or b <= (y1 + y2) / 2 <= d)
+        if not on_this_line or _contains(bounds, (a, b, c, d), margin=0) or _contains((a, b, c, d), bounds, margin=0):
             continue
-        # Radio buttons and checkboxes come before their label, so allow less room on the right.
         if a < x1:
-            gap, limit = x1 - c, (d - b) * 0.8
+            # Circles are drawn before their label, so with writing just left of it this is a letter.
+            if x1 - c <= (d - b) * 0.8:
+                return True
+            continue
+        writing_height = max(writing_height, d - b)
+        # Strokes of one letter, such as the stem and arms of a K, almost touch.
+        if spans and a <= spans[-1][1] + writing_height * 0.08:
+            spans[-1][1] = max(spans[-1][1], c)
         else:
-            gap, limit = a - x2, (d - b) * 0.4
-        if (-height * 0.5 <= gap <= limit and d - b <= height * 3.5
-                and min(y2, d) - max(y1, b) >= height / 3):
-            return True
-    return False
+            spans.append([a, c])
+    if not spans:
+        return False
+    # Compare the space after it with the space between the letters that follow.
+    gaps = sorted(right[0] - left[1] for left, right in zip(spans, spans[1:]))
+    usual_gap = gaps[len(gaps) // 2] if gaps else writing_height * 0.3
+    return spans[0][0] - x2 <= usual_gap + writing_height * 0.12
 
 
 def _horizontal_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) -> bool:
