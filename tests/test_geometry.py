@@ -204,6 +204,23 @@ class GeometryTests(unittest.TestCase):
         )
         self.assertEqual(sorted(element.element_type for element in elements), ["ellipse", "label"])
 
+    def test_round_letter_fits_the_spacing_of_its_word(self):
+        # The gap after the circle is the same in both, only the letters after it differ.
+        for letter_gap, expected in ((14, ["label"]), (4, ["ellipse", "label"])):
+            letters = [Stroke([(x, 50), (x + 12, 50), (x, 70), (x + 12, 70)])
+                       for x in (96, 108 + letter_gap, 120 + 2 * letter_gap)]
+            with self.subTest(letter_gap=letter_gap):
+                elements = recognize_sketch(
+                    DesignDocument(strokes=[ellipse(72, 60, 10, 10), *letters]),
+                    ocr=lambda image: SimpleNamespace(text="Ozzz", confidence=0.95),
+                )
+                self.assertEqual(sorted(element.element_type for element in elements), expected)
+
+    def test_square_touching_its_label_is_not_a_letter(self):
+        letters = [Stroke([(x, 50), (x + 12, 50), (x, 70), (x + 12, 70)]) for x in (92, 108)]
+        elements = recognize_sketch(DesignDocument(strokes=[rectangle(68, 50, 90, 72), *letters]))
+        self.assertEqual([element.element_type for element in elements], ["panel"])
+
     def test_ocr_can_create_label_from_strokes_outside_controls(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),
