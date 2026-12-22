@@ -115,6 +115,7 @@ class PreviewSurface(QWidget):
         self.overlay = PreviewOverlay(self)
         self.setStyleSheet("background: white; color: #172033;")
         self.setMinimumSize(320, 240)
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
     def set_design(self, document: DesignDocument, selected_id: str | None) -> None:
         self.document = document

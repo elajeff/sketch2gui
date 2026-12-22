@@ -36,6 +36,8 @@ class DrawingCanvas(QWidget):
         super().__init__(parent)
         self.setMinimumSize(320, 260)
         self.setMouseTracking(True)
+        # Taking focus makes a properties field report its text before the selection changes.
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self.document = DesignDocument()
         self.selected_id: str | None = None
