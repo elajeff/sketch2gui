@@ -410,6 +410,11 @@ def _run_ocr(ocr: OCRCallable, image) -> tuple[str, float | None] | None:
     return text, _normalize_ocr_confidence(getattr(result, "confidence", None))
 
 
+def _has_stacked_lines(strokes: list[Stroke]) -> bool:
+    lines = [ink_bounds(group) for group in _cluster_text_strokes(strokes, set())]
+    return any(upper[3] < lower[1] for upper in lines for lower in lines)
+
+
 def _classify_rectangle(bounds, has_nested: bool, contained: list[Stroke], rules: list[Stroke],
                         vertical_rules: list[Stroke], ocr: OCRCallable | None):
     """Guess what a drawn rectangle is from what was drawn inside it.
@@ -427,6 +432,11 @@ def _classify_rectangle(bounds, has_nested: bool, contained: list[Stroke], rules
         if ratio > 3.8 and height <= 60:
             return "text_field", 0.56, ["search_field", "button"], "", None
         # Empty rectangles are commonly panels, but may be unfinished controls.
+        return "panel", 0.60, ["button", "text_field"], "", None
+
+    top, bottom = ink_bounds(contained)[1::2]
+    if height > max(100, (bottom - top) * 4) or _has_stacked_lines(contained):
+        # A button holds one line of writing that fills a good part of its height.
         return "panel", 0.60, ["button", "text_field"], "", None
 
     crop = _interior_image(contained, bounds) if ocr else None
@@ -530,7 +540,7 @@ def recognize_sketch(
         nested_bounds = [inner for _, _, inner in boxes
                          if inner != bounds and _contains(bounds, inner, margin=2) and _area(inner) < _area(bounds) * 0.95]
         contained = [s for s in strokes if len(s.points) >= 2
-                     and s.stroke_id not in outline_ids
+                     and s.stroke_id not in outline_ids | ellipse_ids
                      and s.stroke_id not in used_strokes
                      and _contains(bounds, stroke_bounds(s), margin=1)
                      and not any(_contains(inner, stroke_bounds(s), margin=0) for inner in nested_bounds)]
@@ -540,7 +550,8 @@ def recognize_sketch(
             bounds, bool(nested_bounds), contained, rules, vertical_rules, ocr,
         )
 
-        children_ids = [s.stroke_id for s in contained]
+        # Titles and shapes inside a panel are components of their own.
+        children_ids = [] if element_type == "panel" else [s.stroke_id for s in contained]
         used_strokes.update(ids)
         used_strokes.update(children_ids)
         placeholder = (text or DEFAULT_PLACEHOLDER[element_type]) if element_type in DEFAULT_PLACEHOLDER else ""

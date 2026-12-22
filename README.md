@@ -20,7 +20,7 @@ The sketch is interpreted with OCR off. The button label and the search placehol
 
 ## How recognition works
 
-A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with writing inside a button. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
+A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with one line of writing a button, and a box with several things in it a panel. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
 
 OCR helps with the text inside shapes; it doesn't understand a whole interface. [docs/ocr-evaluation.md](docs/ocr-evaluation.md) compares the OCR setups that were tried and explains why PaddleOCR with binary preprocessing was chosen.
 
