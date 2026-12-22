@@ -135,6 +135,24 @@ class GeometryTests(unittest.TestCase):
                 kinds = {element.element_type for element in elements}
                 self.assertEqual(kinds, {"panel", "label", "ellipse"})
 
+    def test_square_with_a_label_becomes_a_checkbox(self):
+        word = [Stroke([(x, 50), (x + 12, 50), (x, 70), (x + 12, 70)]) for x in (100, 116)]
+        tick = Stroke([(73, 60), (79, 68), (96, 44)])
+        ocr = lambda image: SimpleNamespace(text="Remember", confidence=0.95)
+        for strokes in ([rectangle(68, 50, 90, 72), *word], [rectangle(68, 50, 90, 72), tick, *word]):
+            with self.subTest(strokes=len(strokes)):
+                elements = recognize_sketch(DesignDocument(strokes=strokes), ocr=ocr)
+                self.assertEqual([(e.element_type, e.text) for e in elements], [("checkbox", "Remember")])
+                self.assertEqual(len(elements[0].source_stroke_ids), len(strokes))
+
+    def test_picture_box_beside_a_name_stays_a_panel(self):
+        name = [Stroke([(x, 70), (x + 12, 70), (x, 90), (x + 12, 90)]) for x in (165, 181)]
+        elements = recognize_sketch(
+            DesignDocument(strokes=[rectangle(70, 40, 150, 120), *name]),
+            ocr=lambda image: SimpleNamespace(text="Maria", confidence=0.95),
+        )
+        self.assertEqual(sorted(element.element_type for element in elements), ["label", "panel"])
+
     def test_ocr_keyword_suggests_search_field(self):
         outer = rectangle(20, 20, 320, 80)
         label_strokes = [Stroke([(45, 41), (49, 46), (53, 42), (57, 47), (62, 41)])]
