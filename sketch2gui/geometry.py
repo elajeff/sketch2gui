@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -451,9 +452,9 @@ def _classify_rectangle(bounds, has_nested: bool, contained: list[Stroke], rules
 
     text, ocr_confidence = read
     normal = " ".join(text.lower().replace("_", " ").split())
-    if any(term in normal for term in ("search", "find", "filter")) and ratio > 2.0:
+    if re.search(r"\b(search|find|filter)\b", normal) and ratio > 2.0:
         guess = "search_field", 0.90, ["text_field", "button"]
-    elif any(term in normal for term in ("email", "password", "username", "enter text")) and ratio > 2.0:
+    elif re.search(r"\b(email|password|username|enter text)\b", normal) and ratio > 2.0:
         guess = "text_field", 0.86, ["search_field", "button"]
     elif text:
         guess = "button", 0.78, ["label", "text_field"]
