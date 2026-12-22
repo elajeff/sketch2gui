@@ -218,6 +218,15 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(len(ellipses), 1)
         self.assertEqual(ellipses[0].source_stroke_ids, [separate_circle.stroke_id])
 
+    def test_word_with_a_dot_and_uneven_letters_is_one_label(self):
+        # Sorted by height, the first and last letters come before the ones between them.
+        word = [line(60, 50, 60, 90), line(80, 68, 80, 90), line(100, 66, 100, 90), line(120, 67, 120, 90),
+                line(140, 50, 140, 90), Stroke([(80, 52), (82, 53)])]
+        elements = recognize_sketch(
+            DesignDocument(strokes=word), ocr=lambda image: SimpleNamespace(text="hint", confidence=0.95),
+        )
+        self.assertEqual([len(element.source_stroke_ids) for element in elements], [len(word)])
+
     def test_empty_ocr_text_does_not_create_a_label(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),
