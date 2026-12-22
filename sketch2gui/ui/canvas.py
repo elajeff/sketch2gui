@@ -294,7 +294,7 @@ class DrawingCanvas(QWidget):
                     line_width, line_height = 8.0, max(8.0, abs(dy))
                 self.element_added.emit(UIElement(
                     "line", line_x, line_y, line_width, line_height,
-                    confidence=1.0, confirmed=True, user_modified=True,
+                    confidence=1.0, confirmed=True,
                 ))
             return
 
@@ -309,7 +309,7 @@ class DrawingCanvas(QWidget):
                 tool, x, y, width, height,
                 text=defaults.get(tool, {}).get("text", ""),
                 placeholder=defaults.get(tool, {}).get("placeholder", ""),
-                confidence=1.0, confirmed=True, user_modified=True,
+                confidence=1.0, confirmed=True,
             )
             self.element_added.emit(element)
 
