@@ -455,7 +455,7 @@ class MainWindow(QMainWindow):
             return
         self._snapshot()
         element.x, element.y, element.width, element.height = x, y, width, height
-        element.mark_user_modified()
+        element.confirm()
         self.preview.update_geometry()
         self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Component position or size updated.", 2200)
@@ -476,7 +476,7 @@ class MainWindow(QMainWindow):
             element.source_stroke_ids = []
             element.x = min(float(self.document.width) - element.width, element.x + 20)
             element.y = min(float(self.document.height) - element.height, element.y + 20)
-            element.mark_user_modified()
+            element.confirm()
             created.append(element)
         self.document.elements.extend(created)
         self.selected_ids = {e.element_id for e in created}
@@ -528,7 +528,7 @@ class MainWindow(QMainWindow):
         self._snapshot()
         for element, x, y in changes:
             element.x, element.y = x, y
-            element.mark_user_modified()
+            element.confirm()
         self.preview.update_geometry()
         self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Selected components aligned.", 2200)
@@ -544,7 +544,7 @@ class MainWindow(QMainWindow):
             return
         self._snapshot()
         element.table_cells[row][column] = value
-        element.mark_user_modified()
+        element.confirm()
         self._refresh_code()
         self.canvas.update()
         self._refresh_selection_ui()
@@ -654,10 +654,9 @@ class MainWindow(QMainWindow):
             return
         self._snapshot()
         element.text = value
-        element.mark_user_modified()
-        # Do not rebuild the preview widgets after a field commit: the current
-        # QLineEdit is already showing the edited value, and rebuilding here
-        # would interrupt focus or discard the next field's click event.
+        element.confirm()
+        # The field already shows the new text. Rebuilding the preview here would
+        # drop its focus or lose the click on the next field.
         self._refresh_code()
         self.canvas.set_document(self.document)
         self._refresh_selection_ui()
@@ -730,7 +729,7 @@ class MainWindow(QMainWindow):
             self._snapshot()
             for name, new_value in updates.items():
                 setattr(element, name, new_value)
-            element.mark_user_modified()
+            element.confirm()
         if field in ("x", "y", "width", "height"):
             self.preview.update_geometry()
             self._refresh_all(rebuild_preview=False)

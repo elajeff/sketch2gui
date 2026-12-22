@@ -93,7 +93,6 @@ class UIElement:
     confidence: float = 1.0
     alternatives: list[str] = field(default_factory=list)
     confirmed: bool = False
-    user_modified: bool = False
     source_stroke_ids: list[str] = field(default_factory=list)
     ocr_confidence: float | None = None
     chart_values: list[float] = field(default_factory=list)
@@ -137,9 +136,8 @@ class UIElement:
     def needs_review(self) -> bool:
         return not self.confirmed and self.confidence < 0.68
 
-    def mark_user_modified(self) -> None:
-        """Mark a deliberate edit as confirmed and clear recognition alternatives."""
-        self.user_modified = True
+    def confirm(self) -> None:
+        """Mark the component as checked by the user, so interpreting again keeps it."""
         self.confirmed = True
         self.confidence = 1.0
         self.alternatives = []
@@ -157,7 +155,7 @@ class UIElement:
         self.element_type = element_type
         if not self.placeholder and element_type in DEFAULT_PLACEHOLDER:
             self.placeholder = self.text or DEFAULT_PLACEHOLDER[element_type]
-        self.mark_user_modified()
+        self.confirm()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -166,7 +164,6 @@ class UIElement:
             "text": self.text, "placeholder": self.placeholder,
             "confidence": self.confidence, "alternatives": list(self.alternatives),
             "confirmed": self.confirmed,
-            "user_modified": self.user_modified,
             "source_stroke_ids": list(self.source_stroke_ids),
             "ocr_confidence": self.ocr_confidence,
             "chart_values": list(self.chart_values),
@@ -195,7 +192,7 @@ class UIElement:
             text=str(data.get("text", "")), placeholder=str(data.get("placeholder", "")),
             element_id=str(data.get("id") or new_id()), confidence=float(data.get("confidence", 1.0)),
             alternatives=[str(x) for x in alternatives if x in SUPPORTED_ELEMENT_TYPES],
-            confirmed=bool(data.get("confirmed", False)), user_modified=bool(data.get("user_modified", False)),
+            confirmed=bool(data.get("confirmed", False)),
             source_stroke_ids=[str(x) for x in source_stroke_ids],
             ocr_confidence=(None if data.get("ocr_confidence") is None else float(data["ocr_confidence"])),
             chart_values=data.get("chart_values", []),
@@ -256,11 +253,11 @@ def preserve_manual_edits(previous: list[UIElement], detected: list[UIElement]) 
     saved = {
         frozenset(element.source_stroke_ids): element
         for element in previous
-        if element.user_modified and element.source_stroke_ids
+        if element.confirmed and element.source_stroke_ids
     }
     manual_elements = [
         element for element in previous
-        if element.user_modified and not element.source_stroke_ids
+        if element.confirmed and not element.source_stroke_ids
     ]
 
     def overlaps_manual(candidate: UIElement, manual: UIElement) -> bool:
