@@ -126,10 +126,7 @@ def generate_python(document: DesignDocument) -> str:
         widget_initialization.extend(_element_code(element, index))
         if element.element_type == "radio_button":
             panel_id = next(
-                (panel.element_id for panel in panels
-                 if panel.x <= element.x and element.x + element.width <= panel.x + panel.width
-                 and panel.y <= element.y and element.y + element.height <= panel.y + panel.height),
-                None,
+                (panel.element_id for panel in panels if panel.contains(element)), None,
             )
             if panel_id not in radio_groups:
                 group = f"radio_group_{len(radio_groups) + 1}"

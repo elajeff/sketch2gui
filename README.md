@@ -16,6 +16,7 @@ PaddleOCR reads the handwriting, **Tidy up** lines up the fields, and the last p
 - Edit anything afterwards: change its type, label, placeholder, table cells or chart values, tick a checkbox, and move, resize, duplicate, align or multi-select it. **Tidy up** lines up components you drew nearly in line. Undo and redo work across edits.
 - Exports a standalone PySide6 window with real widgets, the table data, line charts and any freehand strokes kept as drawings. A text field with "password" in its placeholder hides what you type.
 - Put radio buttons in separate panels to give each set of choices its own group in the exported window.
+- Dragging a panel moves the components inside it too, and dragging one of several selected components moves them all.
 - Saves and opens projects as JSON.
 
 ## How recognition works
