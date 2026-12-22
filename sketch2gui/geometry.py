@@ -68,7 +68,7 @@ def _is_closed(stroke: Stroke) -> bool:
         return False
     x1, y1, x2, y2 = stroke_bounds(stroke)
     diagonal = math.hypot(x2 - x1, y2 - y1)
-    return diagonal >= 12 and _distance(stroke.points[0], stroke.points[-1]) <= max(min(15.0, diagonal * 0.25), diagonal * 0.10)
+    return diagonal >= 12 and _distance(stroke.points[0], stroke.points[-1]) <= diagonal * 0.25
 
 
 def _line_straightness(stroke: Stroke) -> float:
