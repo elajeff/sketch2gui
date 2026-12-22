@@ -15,9 +15,7 @@ from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QMessageBox, Q
 
 from sketch2gui.codegen import generate_python
 from sketch2gui.geometry import recognize_sketch, stroke_bounds
-from sketch2gui.models import (
-    DEFAULT_DROPDOWN_OPTIONS, MAX_CELL_CHARS, DesignDocument, Stroke, UIElement, preserve_manual_edits,
-)
+from sketch2gui.models import MAX_CELL_CHARS, DesignDocument, Stroke, UIElement, preserve_manual_edits
 from sketch2gui.ui.main_window import MainWindow
 from tests.helpers import rectangle
 
@@ -50,16 +48,24 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.document.elements = list(elements)
         self.window._refresh_all()
 
-    def test_preview_dropdown_uses_shared_default_options(self):
-        dropdown = UIElement("dropdown", 20, 30, 180, 40)
+    def test_dropdown_shows_its_word_and_the_choices_typed_in_properties(self):
+        dropdown = UIElement("button", 20, 30, 180, 40, text="Size")
         self.show_elements(dropdown)
+        self.window.select_element(dropdown.element_id)
+        properties = self.window.properties
+        properties.type_combo.setCurrentIndex(properties.type_combo.findData("dropdown"))
+        properties.options_edit.setText("Small, Large,")
+        properties.options_edit.editingFinished.emit()
 
         preview_dropdown = self.window.preview._widgets[0]
         self.assertIsInstance(preview_dropdown, QComboBox)
         self.assertEqual(
             [preview_dropdown.itemText(index) for index in range(preview_dropdown.count())],
-            list(DEFAULT_DROPDOWN_OPTIONS),
+            ["Size", "Small", "Large"],
         )
+        self.assertIn("addItems(['Size', 'Small', 'Large'])", self.window.code_editor.toPlainText())
+        reopened = DesignDocument.from_dict(self.window.document.to_dict())
+        self.assertEqual(reopened.elements[0].options, ["Small", "Large"])
 
     def test_component_text_is_shown_as_typed(self):
         self.show_elements(UIElement("button", 20, 20, 160, 40, text="Q&A"),
