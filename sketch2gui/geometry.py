@@ -14,16 +14,12 @@ BoundedStroke = tuple[Stroke, tuple[float, float, float, float]]
 MAX_LINE_STROKES = 120
 
 
-def _limit_confidence_with_ocr(base_confidence: float, ocr_confidence: Any) -> float:
-    """Cap suggestion confidence when the OCR score is weak or unavailable.
-
-    OCR scores are model-specific and uncalibrated. This simple mapping is a
-    conservative review heuristic, not a probability of correctness.
-    """
-    score = _normalize_ocr_confidence(ocr_confidence)
-    if score is None:
+def _limit_confidence_with_ocr(base_confidence: float, ocr_confidence: float | None) -> float:
+    """Lower the confidence when the OCR score is weak or missing."""
+    if ocr_confidence is None:
         return min(base_confidence, 0.55)
-    return min(base_confidence, 0.35 + 0.5 * score)
+    return min(base_confidence, 0.35 + 0.5 * ocr_confidence)
+
 
 def _normalize_ocr_confidence(value: Any) -> float | None:
     """Return a finite OCR score in [0, 1], or None when the engine omits it."""
