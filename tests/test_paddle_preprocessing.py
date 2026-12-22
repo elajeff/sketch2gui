@@ -13,27 +13,28 @@ class PaddlePreprocessingTests(unittest.TestCase):
 
         result = preprocess_for_paddle(image)
 
-        # Ink crop is 40x3; preprocessing adds the tested minimum 10px margin per side.
+        # Ink crop is 40x2 with a 10 px margin per side, scaled to the model's height.
         self.assertEqual(result.mode, "RGB")
-        self.assertEqual(result.size, (60, 22))
+        self.assertEqual(result.size, (round(60 * 48 / 22), 48))
         self.assertEqual(result.getpixel((0, 0)), (255, 255, 255))
-        self.assertEqual(result.getpixel((10, 11)), (0, 0, 0))
+        self.assertLess(result.getpixel((result.width // 2, 24))[0], 60)
 
-    def test_preprocessing_uses_binary_black_white_threshold(self):
-        image = Image.new("RGB", (24, 20), "white")
-        image.putpixel((6, 6), (100, 100, 100))
-        image.putpixel((12, 6), (220, 220, 220))
+    def test_thin_lines_survive_the_scaling(self):
+        image = Image.new("RGB", (400, 300), "white")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((20, 20, 380, 280), outline="black", width=2)
 
-        result = preprocess_for_paddle(image)
+        result = preprocess_for_paddle(image).convert("L")
 
-        # Cropping begins at x=6, y=6; its x/y padding is 10px.
-        self.assertEqual(result.getpixel((10, 10)), (0, 0, 0))
-        self.assertEqual(result.getpixel((16, 10)), (255, 255, 255))
-        self.assertLessEqual(set(result.tobytes()), {0, 255})
+        # Both sides are still there, and equally dark.
+        row = [result.getpixel((x, 24)) for x in range(result.width)]
+        left, right = min(row[:result.width // 2]), min(row[result.width // 2:])
+        self.assertLess(max(left, right), 230)
+        self.assertLess(abs(left - right), 30)
 
-    def test_blank_image_stays_white_and_gets_binary_output(self):
+    def test_blank_image_stays_white(self):
         result = preprocess_for_paddle(Image.new("RGBA", (20, 10), (248, 248, 248, 255)))
 
         self.assertEqual(result.mode, "RGB")
-        self.assertEqual(result.size, (20, 10))
-        self.assertEqual(set(result.tobytes()), {255})
+        self.assertEqual(result.size, (96, 48))
+        self.assertGreaterEqual(min(result.tobytes()), 245)

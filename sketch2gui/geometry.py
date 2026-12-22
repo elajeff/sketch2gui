@@ -203,6 +203,27 @@ def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, fl
     return _render_strokes(strokes)
 
 
+def _smooth(stroke: Stroke, radius: float) -> Stroke:
+    """Average the stroke over a short distance, because a mouse draws in small steps that OCR misreads."""
+    step = radius / 5
+    points = [stroke.points[0]]
+    travelled = 0.0
+    for start, end in zip(stroke.points, stroke.points[1:]):
+        length = _distance(start, end)
+        while len(points) * step <= travelled + length:
+            share = (len(points) * step - travelled) / length
+            points.append((start[0] + (end[0] - start[0]) * share, start[1] + (end[1] - start[1]) * share))
+        travelled += length
+    points.append(stroke.points[-1])
+    smoothed = []
+    for index in range(len(points)):
+        # Fewer neighbours near the ends, so the stroke keeps its length.
+        reach = min(5, index, len(points) - 1 - index)
+        near = points[index - reach:index + reach + 1]
+        smoothed.append((sum(x for x, _ in near) / len(near), sum(y for _, y in near) / len(near)))
+    return Stroke(smoothed)
+
+
 def _render_strokes(strokes: list[Stroke]):
     """Render a group of freehand strokes as a padded image for line OCR."""
     bounds = ink_bounds(strokes)
@@ -216,9 +237,9 @@ def _render_strokes(strokes: list[Stroke]):
     width = max(32, int((right - left + 2 * pad) * scale))
     height = max(28, int((bottom - top + 2 * pad) * scale))
     # The OCR model shrinks the image to a fixed height, and thin lines fade out.
-    line_width = max(2, round((bottom - top) * scale * 0.04))
+    line_width = max(2, round((bottom - top) * scale * 0.05))
     return draw_ink(
-        strokes, size=(width, height), origin=(left, top), scale=scale, padding=pad, line_width=line_width,
+        [_smooth(stroke, (bottom - top) * 0.05) for stroke in strokes], size=(width, height), origin=(left, top), scale=scale, padding=pad, line_width=line_width,
     )
 
 
