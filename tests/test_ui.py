@@ -27,8 +27,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window = MainWindow()
         self.element = UIElement("panel", 20, 30, 180, 90, confidence=0.3,
                                  alternatives=["button", "search_field"])
-        self.window.document.elements = [self.element]
-        self.window._refresh_all()
+        self.show_elements(self.element)
 
     def tearDown(self):
         # Explicitly destroy each top-level Qt window before the shared
@@ -43,10 +42,13 @@ class MainWindowEditingTests(unittest.TestCase):
         self.app.processEvents()
         self.window = None
 
+    def show_elements(self, *elements):
+        self.window.document.elements = list(elements)
+        self.window._refresh_all()
+
     def test_preview_dropdown_uses_shared_default_options(self):
         dropdown = UIElement("dropdown", 20, 30, 180, 40)
-        self.window.document.elements = [dropdown]
-        self.window._refresh_all()
+        self.show_elements(dropdown)
 
         preview_dropdown = self.window.preview._widgets[0]
         self.assertIsInstance(preview_dropdown, QComboBox)
@@ -71,8 +73,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_preview_click_selects_component_without_activating_it(self):
         button = UIElement("button", 20, 30, 180, 45, text="Run")
-        self.window.document.elements = [button]
-        self.window._refresh_all()
+        self.show_elements(button)
         self.window.resize(1280, 800)
         self.window.show()
         self.app.processEvents()
@@ -110,8 +111,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_text_and_placeholder_edits_update_the_preview_and_generated_source(self):
         button = UIElement("button", 20, 30, 180, 45, text="Submit")
-        self.window.document.elements = [button]
-        self.window._refresh_all()
+        self.show_elements(button)
         self.window.select_element(button.element_id)
         self.window.properties.text_edit.setText("Continue")
         self.window.properties.text_edit.editingFinished.emit()
@@ -121,8 +121,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertIn("Continue", self.window.code_editor.toPlainText())
 
         search = UIElement("search_field", 20, 90, 180, 36, placeholder="Search")
-        self.window.document.elements = [search]
-        self.window._refresh_all()
+        self.show_elements(search)
         self.window.select_element(search.element_id)
         self.window.properties.placeholder_edit.setText("Find accounts")
         self.window.properties.placeholder_edit.editingFinished.emit()
@@ -320,8 +319,7 @@ class MainWindowEditingTests(unittest.TestCase):
             self.assertEqual(truth_path.read_text(encoding="utf-8"), "Original label")
 
     def test_new_freehand_stroke_updates_preview_without_interpretation(self):
-        self.window.document.elements = []
-        self.window._refresh_all()
+        self.show_elements()
         stroke = Stroke([(80, 100), (180, 100)], width=3.0)
         self.window.add_stroke(stroke)
         self.assertEqual(self.window.preview.document.strokes, [stroke])
@@ -333,8 +331,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertFalse(self.window.redo_button.isEnabled())
 
     def test_freehand_release_without_intermediate_mouse_move_updates_generated_code(self):
-        self.window.document.elements = []
-        self.window._refresh_all()
+        self.show_elements()
         code_before = self.window.code_editor.toPlainText()
         self.window.resize(1280, 800)
         self.window.show()
@@ -362,8 +359,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_adding_a_stroke_preserves_existing_preview_controls(self):
         button = UIElement("button", 30, 40, 140, 42, text="Keep me")
-        self.window.document.elements = [button]
-        self.window._refresh_all()
+        self.show_elements(button)
         original_widget = self.window.preview._widgets[0]
 
         self.window.add_stroke(Stroke([(80, 100), (180, 100)]))
@@ -428,8 +424,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertLess(max(pixel.red(), pixel.green(), pixel.blue()), 150)
 
     def test_shape_tool_creates_a_button_without_recognition(self):
-        self.window.document.elements = []
-        self.window._refresh_all()
+        self.show_elements()
         self.window.resize(1280, 800)
         self.window.show()
         self.app.processEvents()
@@ -452,8 +447,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertIsInstance(self.window.preview._widgets[0], QPushButton)
 
     def test_shape_tool_uses_release_position_without_intermediate_mouse_move(self):
-        self.window.document.elements = []
-        self.window._refresh_all()
+        self.show_elements()
         self.window.resize(1280, 800)
         self.window.show()
         self.app.processEvents()
@@ -515,8 +509,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertGreater(self.element.height, old_height)
 
     def test_line_tool_creates_horizontal_and_vertical_components(self):
-        self.window.document.elements = []
-        self.window._refresh_all()
+        self.show_elements()
         self.window.resize(1280, 800)
         self.window.show()
         self.app.processEvents()
@@ -556,8 +549,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_inline_text_field_edit_updates_model_preview_and_code(self):
         field = UIElement("text_field", 30, 40, 180, 38, placeholder="Enter text...")
-        self.window.document.elements = [field]
-        self.window._refresh_all()
+        self.show_elements(field)
         widget = self.window.preview._widgets[0]
         QTest.mouseClick(widget, Qt.MouseButton.LeftButton)
         self.assertFalse(widget.isReadOnly())
@@ -570,8 +562,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_chart_values_edit_drives_preview_and_generated_code(self):
         chart = UIElement("chart", 30, 40, 300, 180)
-        self.window.document.elements = [chart]
-        self.window._refresh_all()
+        self.show_elements(chart)
         self.window.select_element(chart.element_id)
         editor = self.window.properties.chart_values_edit
         editor.setText("2, 9, 4")
@@ -591,8 +582,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_canvas_select_tool_moves_and_resizes_component(self):
         component = UIElement("button", 40, 40, 100, 50, text="Move me", confirmed=True)
-        self.window.document.elements = [component]
-        self.window._refresh_all()
+        self.show_elements(component)
         self.window.resize(1280, 800)
         self.window.show()
         self.app.processEvents()
@@ -671,8 +661,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_duplicate_places_a_copy_with_a_new_id(self):
         original = UIElement("button", 20, 30, 100, 40, text="One", confirmed=True)
-        self.window.document.elements = [original]
-        self.window._refresh_all()
+        self.show_elements(original)
         self.window.select_element(original.element_id)
         self.window.duplicate_selected_elements()
         original, duplicate = self.window.document.elements
@@ -740,8 +729,7 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_text_and_geometry_edits_keep_other_preview_widgets(self):
         field = UIElement("text_field", 20, 20, 140, 30)
         button = UIElement("button", 20, 80, 100, 30, text="Before")
-        self.window.document.elements = [field, button]
-        self.window._refresh_all()
+        self.show_elements(field, button)
         self.window.select_element(button.element_id)
         input_widget = self.window.preview.findChild(QLineEdit)
         button_widget = self.window.preview.findChild(QPushButton)
@@ -760,8 +748,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_table_configuration_and_cell_edits_update_model_and_code(self):
         table = UIElement("table", 10, 10, 220, 120)
-        self.window.document.elements = [table]
-        self.window._refresh_all()
+        self.show_elements(table)
         self.window.select_element(table.element_id)
         self.window.change_element_property("table_rows", 2)
         self.window.change_element_property("table_columns", 2)
@@ -802,8 +789,7 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_table_cell_edit_updates_review_controls(self):
         table = UIElement("table", 10, 10, 220, 120, confidence=0.4)
-        self.window.document.elements = [table]
-        self.window._refresh_all()
+        self.show_elements(table)
         self.window.select_element(table.element_id)
         self.window.preview.findChild(QTableWidget).item(0, 0).setText("Name")
 
@@ -812,8 +798,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(self.window.properties.confidence_label.text(), "Confirmed by you")
 
     def test_interpret_button_turns_canvas_strokes_into_reviewable_suggestions(self):
-        self.window.document.elements = []
-        self.window._refresh_all()
+        self.show_elements()
         # Force geometry-only mode to keep the test deterministic and avoid
         # downloading OCR models. Interpretation uses the same background worker.
         self.window.engine_combo.setCurrentIndex(0)
@@ -877,8 +862,7 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_canvas_selects_button_in_front_of_later_panel(self):
         button = UIElement("button", 40, 40, 100, 40)
         panel = UIElement("panel", 20, 20, 200, 160)
-        self.window.document.elements = [button, panel]
-        self.window._refresh_all()
+        self.show_elements(button, panel)
         self.window.show()
         self.app.processEvents()
         canvas = self.window.canvas
