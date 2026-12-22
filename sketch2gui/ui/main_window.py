@@ -458,7 +458,7 @@ class MainWindow(QMainWindow):
         if (element.x, element.y, element.width, element.height) == (x, y, width, height):
             return
         self._snapshot()
-        element.x, element.y, element.width, element.height = x, y, width, height
+        self.document.place(element, x, y, width, height)
         element.confirm()
         self.preview.update_geometry()
         self._refresh_all(rebuild_preview=False)
@@ -534,7 +534,7 @@ class MainWindow(QMainWindow):
 
         self._snapshot()
         for element, x, y in changes:
-            element.x, element.y = x, y
+            self.document.place(element, x, y, element.width, element.height)
             element.confirm()
         self.preview.update_geometry()
         self._refresh_all(rebuild_preview=False)
@@ -737,8 +737,11 @@ class MainWindow(QMainWindow):
                 self.properties.set_element(element)
                 return
             self._snapshot()
-            for name, new_value in updates.items():
-                setattr(element, name, new_value)
+            if field in ("x", "y", "width", "height"):
+                self.document.place(element, **updates)
+            else:
+                for name, new_value in updates.items():
+                    setattr(element, name, new_value)
             element.confirm()
         if field in ("x", "y", "width", "height"):
             self.preview.update_geometry()

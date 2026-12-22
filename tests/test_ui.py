@@ -13,7 +13,10 @@ from PySide6.QtGui import QCloseEvent, QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QMessageBox, QPushButton, QTableWidget
 
-from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, MAX_CELL_CHARS, DesignDocument, Stroke, UIElement
+from sketch2gui.geometry import recognize_sketch, stroke_bounds
+from sketch2gui.models import (
+    DEFAULT_DROPDOWN_OPTIONS, MAX_CELL_CHARS, DesignDocument, Stroke, UIElement, preserve_manual_edits,
+)
 from sketch2gui.ui.main_window import MainWindow
 from tests.helpers import rectangle
 
@@ -971,6 +974,18 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(len(self.window.document.elements), 1)
         self.assertTrue(self.window.document.elements[0].needs_review)
         self.assertEqual(self.window.review_button.text(), "1 to review")
+
+    def test_interpreting_after_a_move_keeps_one_component(self):
+        self.window.document.strokes = [rectangle(100, 100, 240, 150)]
+        self.show_elements(*recognize_sketch(self.window.document))
+        box = self.window.document.elements[0]
+        self.window.commit_element_geometry(box.element_id, 400, 400, 140, 50)
+        x, y, _, _ = stroke_bounds(self.window.document.strokes[0])
+        self.window.document.strokes.append(Stroke([(x+55, y+15), (x+75, y+15), (x+55, y+35), (x+75, y+35)]))
+
+        merged = preserve_manual_edits(self.window.document.elements, recognize_sketch(self.window.document))
+
+        self.assertEqual([(element.x, element.y) for element in merged], [(400, 400)])
 
     def test_ocr_inference_failure_keeps_geometry_and_warns(self):
         strokes = [rectangle(20, 20, 320, 80), Stroke([(45, 41), (50, 47), (56, 41)])]
