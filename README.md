@@ -57,7 +57,7 @@ The tests cover the geometry rules, the design model, layout tidying, code gener
 powershell -ExecutionPolicy Bypass -File .\release_windows.ps1
 ```
 
-This builds `dist\Sketch2GUI` with PyInstaller and packages it as a ZIP with a SHA-256 checksum. Keep the folder together with `Sketch2GUI.exe`; the OCR model isn't bundled and downloads on first use. GitHub Actions runs the tests and builds the app on Windows with `build_windows.bat`.
+This builds `dist\Sketch2GUI` with PyInstaller and packages it as a ZIP with a SHA-256 checksum. Keep the folder together with `Sketch2GUI.exe`; the OCR model isn't bundled and downloads on first use. GitHub Actions runs the tests on pull requests, and on `main` also builds the app on Windows with `build_windows.bat`.
 
 ## Project layout
 

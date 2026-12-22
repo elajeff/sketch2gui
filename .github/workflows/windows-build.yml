@@ -2,8 +2,8 @@ name: Windows tests and package
 
 on:
   push:
-  pull_request:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -25,10 +25,20 @@ jobs:
         shell: pwsh
         run: python -m venv .venv
 
+      # Pull requests only run the tests; the OCR runtime and packaging take most of the time.
+      - name: Run the tests
+        if: github.event_name == 'pull_request'
+        shell: cmd
+        run: |
+          .venv\Scripts\python.exe -m pip install -r requirements.txt || exit /b 1
+          .venv\Scripts\python.exe -m compileall -q sketch2gui tests tools || exit /b 1
+          .venv\Scripts\python.exe -m unittest discover -s tests -v
       - name: Test and build using the documented Windows script
+        if: github.event_name != 'pull_request'
         shell: cmd
         run: build_windows.bat
       - name: Start the packaged editor
+        if: github.event_name != 'pull_request'
         shell: pwsh
         run: |
           $exe = Join-Path $PWD "dist\Sketch2GUI\Sketch2GUI.exe"
