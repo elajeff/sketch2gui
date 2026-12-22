@@ -252,6 +252,7 @@ class DrawingCanvas(QWidget):
         element_id = self._component_drag_id
         bounds = self._component_drag_current
         moved = self._component_dragged
+        mode = self._component_drag_mode
         self._component_drag_id = None
         self._component_drag_mode = None
         self._component_drag_start = None
@@ -260,9 +261,20 @@ class DrawingCanvas(QWidget):
         self._component_dragged = False
         if moved and bounds:
             x, y, width, height = bounds
-            if self.snap_enabled:
-                x, y, width, height = (self._snap_value(v) for v in (x, y, width, height))
-                width, height = max(8.0, width), max(8.0, height)
+            if self.snap_enabled and mode == "move":
+                x, y = self._snap_value(x), self._snap_value(y)
+            elif self.snap_enabled:
+                # Snap the dragged corner and leave the opposite one where it is.
+                right, bottom = x + width, y + height
+                if mode in ("resize-tl", "resize-bl"):
+                    x = self._snap_value(x)
+                else:
+                    right = self._snap_value(right)
+                if mode in ("resize-tl", "resize-tr"):
+                    y = self._snap_value(y)
+                else:
+                    bottom = self._snap_value(bottom)
+                width, height = max(8.0, right - x), max(8.0, bottom - y)
             x = clamp(x, 0.0, max(0.0, self.document.width-width))
             y = clamp(y, 0.0, max(0.0, self.document.height-height))
             width = min(width, float(self.document.width)-x)
