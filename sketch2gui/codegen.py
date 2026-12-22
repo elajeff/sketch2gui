@@ -194,6 +194,8 @@ def _element_code(element: UIElement, index: int) -> list[str]:
             lines.append(f"        {widget}.setText({element.text!r})")
         placeholder = element.placeholder or DEFAULT_PLACEHOLDER[t]
         lines.append(f"        {widget}.setPlaceholderText({placeholder!r})")
+        if element.is_password:
+            lines.append(f"        {widget}.setEchoMode(QLineEdit.EchoMode.Password)")
     elif t == "label":
         lines.append(f"        {widget} = QLabel({element.text or 'Label'!r}, self)")
     elif t == "checkbox":
