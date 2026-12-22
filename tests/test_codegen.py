@@ -105,6 +105,15 @@ class CodeGenerationTests(unittest.TestCase):
             window.deleteLater()
             app.processEvents()
 
+    def test_ticked_checkbox_exports_ticked_after_reopening(self):
+        document = DesignDocument(elements=[
+            UIElement("checkbox", 20, 20, 120, 28, text="Agree", checked=True),
+            UIElement("checkbox", 20, 60, 120, 28, text="Updates"),
+        ])
+        source = generate_python(DesignDocument.from_dict(document.to_dict()))
+        self.assertIn("widget_1.setChecked(True)", source)
+        self.assertNotIn("widget_2.setChecked", source)
+
     def test_generated_mixed_gui_instantiates_widgets_and_renders_strokes(self):
         app = QApplication.instance() or QApplication([])
         document = DesignDocument(

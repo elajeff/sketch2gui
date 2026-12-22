@@ -198,6 +198,8 @@ def _element_code(element: UIElement, index: int) -> list[str]:
         lines.append(f"        {widget} = QLabel({element.text or 'Label'!r}, self)")
     elif t == "checkbox":
         lines.append(f"        {widget} = QCheckBox({element.text or 'Option'!r}, self)")
+        if element.checked:
+            lines.append(f"        {widget}.setChecked(True)")
     elif t == "dropdown":
         lines.append(f"        {widget} = QComboBox(self)")
         lines.append(f"        {widget}.addItems({list(DEFAULT_DROPDOWN_OPTIONS)!r})")

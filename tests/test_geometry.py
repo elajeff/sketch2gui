@@ -143,6 +143,7 @@ class GeometryTests(unittest.TestCase):
             with self.subTest(strokes=len(strokes)):
                 elements = recognize_sketch(DesignDocument(strokes=strokes), ocr=ocr)
                 self.assertEqual([(e.element_type, e.text) for e in elements], [("checkbox", "Remember")])
+                self.assertEqual(elements[0].checked, tick in strokes)
                 self.assertEqual(len(elements[0].source_stroke_ids), len(strokes))
 
     def test_picture_box_beside_a_name_stays_a_panel(self):
