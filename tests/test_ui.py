@@ -852,6 +852,24 @@ class MainWindowEditingTests(unittest.TestCase):
                 self.assertFalse(self.window._undo_stack)
                 self.assertIn("does not fit", self.window.statusBar().currentMessage())
 
+    def test_tidy_up_is_one_undo_step_and_moves_the_strokes(self):
+        stroke = Stroke([(138, 203), (510, 203), (510, 267), (138, 267), (138, 203)])
+        email = UIElement("text_field", 143, 127, 371, 63)
+        password = UIElement("text_field", 138, 203, 372, 64, confidence=0.5, source_stroke_ids=[stroke.stroke_id])
+        self.window.document.strokes = [stroke]
+        self.show_elements(email, password)
+
+        self.window.tidy_button.click()
+
+        self.assertEqual((email.x, email.width), (password.x, password.width))
+        self.assertEqual(stroke_bounds(self.window.document.strokes[0])[0], password.x)
+        self.assertTrue(password.needs_review)
+        self.window.undo()
+        self.assertEqual([element.x for element in self.window.document.elements], [143, 138])
+        self.window.redo()
+        self.window.tidy_button.click()
+        self.assertIn("already lines up", self.window.statusBar().currentMessage())
+
     def test_typing_a_number_is_one_undo_step(self):
         self.window.select_element(self.element.element_id)
         spin = self.window.properties.x_spin
