@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, Signal, QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QFont
 from PySide6.QtWidgets import QWidget
 
-from ..models import DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
+from ..models import COMPONENT_NAMES, DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
 from .painting import paint_chart, paint_tick
 
 
@@ -14,14 +14,8 @@ DRAWING_FOOTER_HEIGHT = 28
 DRAW_TOOL_NAMES = {
     "freehand": "Freehand",
     "select": "Select",
-    "panel": "Box",
-    "button": "Button",
-    "text_field": "Text field",
-    "label": "Label",
-    "table": "Table",
-    "chart": "Chart",
-    "ellipse": "Ellipse",
-    "line": "Line",
+    **{key: COMPONENT_NAMES[key]
+       for key in ("panel", "button", "text_field", "label", "table", "chart", "ellipse", "line")},
 }
 
 
