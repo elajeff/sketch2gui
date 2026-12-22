@@ -46,6 +46,8 @@ Pick **PaddleOCR · English** or **OCR off (geometry only)** next to **Interpret
 ## Tests
 
 ```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m ruff check .
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 

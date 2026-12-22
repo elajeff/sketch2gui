@@ -25,6 +25,12 @@ jobs:
         shell: pwsh
         run: python -m venv .venv
 
+      - name: Lint
+        shell: cmd
+        run: |
+          .venv\Scripts\python.exe -m pip install -r requirements-dev.txt || exit /b 1
+          .venv\Scripts\python.exe -m ruff check .
+
       # Pull requests only run the tests; the OCR runtime and packaging take most of the time.
       - name: Run the tests
         if: github.event_name == 'pull_request'

@@ -1,9 +1,10 @@
 import unittest
 from math import cos, pi, sin
 from types import SimpleNamespace
+
 from sketch2gui.geometry import MAX_LINE_STROKES, classify_stroke, recognize_sketch
 from sketch2gui.models import DesignDocument, Stroke
-from tests.helpers import rectangle, line, ellipse
+from tests.helpers import ellipse, line, rectangle
 
 
 class GeometryTests(unittest.TestCase):
