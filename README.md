@@ -20,7 +20,7 @@ PaddleOCR reads the handwriting, **Tidy up** lines up the fields, and the last p
 
 ## How recognition works
 
-A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with one line of writing a button, and a box with several things in it a panel. With OCR on, a small square with writing to its right becomes a checkbox, ticked if you drew something in the square. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
+A first pass uses plain geometry rules: whether a stroke is closed, how straight it is, its size and proportions, and what it contains. You can draw a box in as many strokes as you like, and corners and circles don't have to close exactly. A box with ruled lines inside becomes a table, a wide empty box a text field, a box with one line of writing a button, and a box with several things in it a panel. With OCR on, a small square with writing to its right becomes a checkbox, ticked if you drew something in the square. A rectangle can still mean several things, so the component tools and the properties panel are part of the normal workflow rather than a fallback.
 
 OCR helps with the text; it doesn't understand a whole interface. [docs/ocr-evaluation.md](docs/ocr-evaluation.md) compares the OCR setups that were tried and explains why PaddleOCR was chosen.
 
@@ -48,7 +48,7 @@ Pick **PaddleOCR · English** or **OCR off (geometry only)** next to **Interpret
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-The tests cover the geometry rules, the design model, code generation, OCR parsing and preprocessing, and the main window's editing workflows. The PaddleOCR adapter is tested against a stand-in model, so the tests need no OCR download.
+The tests cover the geometry rules, the design model, layout tidying, code generation, OCR parsing and preprocessing, and the main window's editing workflows. The PaddleOCR adapter is tested against a stand-in model, so the tests need no OCR download.
 
 ## Building the Windows app
 
@@ -62,7 +62,7 @@ This builds `dist\Sketch2GUI` with PyInstaller and packages it as a ZIP with a S
 
 | Path | Contents |
 | --- | --- |
-| `sketch2gui/` | The app: design model, geometry recognition, code generator, OCR adapters and UI |
+| `sketch2gui/` | The app: design model, geometry recognition, layout tidying, code generator, OCR adapters and UI |
 | `tests/` | Unit and GUI tests |
 | `tools/ocr/` | Scripts for preparing OCR samples and comparing engines |
 | `docs/` | OCR evaluation notes |
