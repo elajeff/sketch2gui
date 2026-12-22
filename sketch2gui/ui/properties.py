@@ -3,14 +3,7 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLabel, QComboBox, QLineEdit, QSpinBox, QGroupBox, QPushButton, QCheckBox
 
-from ..models import MAX_CHART_VALUES, MAX_TABLE_SIZE, SUPPORTED_ELEMENT_TYPES, UIElement, normalize_chart_values
-
-TYPE_LABELS = {
-    "button": "Button", "text_field": "Text field", "search_field": "Search field",
-    "label": "Label", "checkbox": "Checkbox", "dropdown": "Dropdown",
-    "table": "Table", "panel": "Box", "radio_button": "Radio button", "line": "Line",
-    "chart": "Chart", "ellipse": "Ellipse",
-}
+from ..models import COMPONENT_NAMES, MAX_CHART_VALUES, MAX_TABLE_SIZE, UIElement, normalize_chart_values
 
 
 class PropertiesPanel(QWidget):
@@ -34,8 +27,8 @@ class PropertiesPanel(QWidget):
         general_box = QGroupBox("Component")
         general = QFormLayout(general_box)
         self.type_combo = QComboBox()
-        for key in sorted(SUPPORTED_ELEMENT_TYPES, key=lambda t: TYPE_LABELS[t]):
-            self.type_combo.addItem(TYPE_LABELS[key], key)
+        for key, name in sorted(COMPONENT_NAMES.items(), key=lambda item: item[1]):
+            self.type_combo.addItem(name, key)
         self.text_edit = QLineEdit()
         self.placeholder_edit = QLineEdit()
         general.addRow("Type", self.type_combo)
@@ -153,7 +146,7 @@ class PropertiesPanel(QWidget):
             self.confidence_label.setText("Recognition status: —")
             self._loading = False
             return
-        self.heading.setText(f"{TYPE_LABELS[element.element_type]} · {element.element_id}")
+        self.heading.setText(f"{COMPONENT_NAMES[element.element_type]} · {element.element_id}")
         self.hint.setText("Edit the detected component. Your changes update the preview and generated code.")
         index = self.type_combo.findData(element.element_type)
         self.type_combo.setCurrentIndex(max(0, index))
@@ -175,7 +168,7 @@ class PropertiesPanel(QWidget):
             status = "Confirmed by you"
             color = "#237A57"
         elif element.needs_review:
-            options = ", ".join(TYPE_LABELS[x] for x in element.alternatives if x in TYPE_LABELS)
+            options = ", ".join(COMPONENT_NAMES[x] for x in element.alternatives if x in COMPONENT_NAMES)
             status = f"Needs review · {element.confidence:.0%} confidence"
             if options:
                 status += f"\nOther possibilities: {options}"
