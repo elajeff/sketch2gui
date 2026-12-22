@@ -560,7 +560,9 @@ def recognize_sketch(
         used_strokes.update(children_ids)
         placeholder = (text or DEFAULT_PLACEHOLDER[element_type]) if element_type in DEFAULT_PLACEHOLDER else ""
         elements.append(UIElement(
-            element_type, x1, y1, width, height, text=text, placeholder=placeholder,
+            element_type, x1, y1, width, height,
+            # A word written inside a field is its hint, not something the user typed.
+            text="" if element_type in DEFAULT_PLACEHOLDER else text, placeholder=placeholder,
             confidence=min(confidence, shape_conf + 0.12), alternatives=alternatives,
             confirmed=False, source_stroke_ids=[shape_stroke.stroke_id, *children_ids],
             ocr_confidence=ocr_confidence,

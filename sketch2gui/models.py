@@ -155,6 +155,9 @@ class UIElement:
         self.element_type = element_type
         if not self.placeholder and element_type in DEFAULT_PLACEHOLDER:
             self.placeholder = self.text or DEFAULT_PLACEHOLDER[element_type]
+        elif previous_type in DEFAULT_PLACEHOLDER and element_type not in DEFAULT_PLACEHOLDER:
+            if not self.text and self.placeholder != DEFAULT_PLACEHOLDER[previous_type]:
+                self.text = self.placeholder
         self.confirm()
 
     def to_dict(self) -> dict[str, Any]:
