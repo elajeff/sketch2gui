@@ -8,7 +8,10 @@ from pathlib import Path
 from PIL import Image
 
 from .base import OCRResult
-from .preprocessing import binary_image, crop_and_pad
+from .preprocessing import crop_and_pad, fit_height
+
+# The model scales every image to this height. Its own scaling breaks thin lines.
+MODEL_HEIGHT = 48
 
 
 def _read_prediction(predictions: list[dict]) -> tuple[str, float | None]:
@@ -27,7 +30,7 @@ def _read_prediction(predictions: list[dict]) -> tuple[str, float | None]:
 
 
 def preprocess_for_paddle(image: Image.Image) -> Image.Image:
-    return binary_image(crop_and_pad(image))
+    return fit_height(crop_and_pad(image), MODEL_HEIGHT)
 
 
 class PaddleOCRBackend:
