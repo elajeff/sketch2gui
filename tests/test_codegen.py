@@ -47,6 +47,10 @@ class CodeGenerationTests(unittest.TestCase):
         self.assertIn("QApplication(sys.argv)", source)
         self.assertIn("window.show()", source)
 
+    def test_export_stays_light_on_a_dark_system(self):
+        source = generate_python(DesignDocument())
+        self.assertIn("app.styleHints().setColorScheme(Qt.ColorScheme.Light)", source)
+
     def test_export_preserves_original_freehand_strokes(self):
         document = DesignDocument(strokes=[Stroke([(12, 18), (24, 35), (39, 22)], width=3.5)])
         source = generate_python(document)
