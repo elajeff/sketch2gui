@@ -35,6 +35,6 @@ class TrOCRBackend:
         with self._torch.inference_mode():
             generated = self._model.generate(**inputs, max_new_tokens=96)
         text = self._processor.batch_decode(generated, skip_special_tokens=True)[0].strip()
-        # TrOCR's default generation path doesn't expose a calibrated confidence score.
+        # generate() doesn't return a confidence score by default.
         return OCRResult(text=text, confidence=None,
                          duration_ms=(time.perf_counter() - start) * 1000)

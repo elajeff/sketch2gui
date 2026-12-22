@@ -272,7 +272,7 @@ def preserve_manual_edits(previous: list[UIElement], detected: list[UIElement]) 
             and overlap_ratio(candidate, manual) >= 0.72
         )
 
-    # Suppress only fresh detections; never filter preserved user elements.
+    # Edited elements are always kept, so only new detections are dropped here.
     candidates = [
         candidate for candidate in detected
         if not any(overlaps_manual(candidate, manual) for manual in manual_elements)
@@ -305,6 +305,8 @@ def preserve_manual_edits(previous: list[UIElement], detected: list[UIElement]) 
     result.extend(copy.deepcopy(element) for key, element in saved.items() if key not in matched)
     result.extend(copy.deepcopy(element) for element in manual_elements)
     return result
+
+
 @dataclass
 class DesignDocument:
     width: int = 800

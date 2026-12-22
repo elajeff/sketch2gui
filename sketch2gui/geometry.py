@@ -1,4 +1,4 @@
-"""Deterministic first-pass freehand geometry and component recognition."""
+"""Recognize components from freehand strokes with geometry rules."""
 from __future__ import annotations
 
 import math
@@ -169,7 +169,7 @@ def _detect_multistroke_tables(
     """Recognize a simple table drawn as separate horizontal/vertical strokes.
 
     Requires a rectangular pair of horizontal edges, matching vertical sides,
-    and at least one internal row/column divider. This stays geometry-based.
+    and at least one internal row/column divider.
     """
     candidates: list[tuple[UIElement, set[str]]] = []
     for i, (_first, a) in enumerate(horizontal):
@@ -362,7 +362,7 @@ def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list
             del groups[index]
             del group_bounds[index]
 
-    # Do not treat one bare line as a word. Two or more pen strokes are a safer minimum.
+    # A single stroke is more likely a line than a word.
     return [group for group in groups if len(group) >= 2]
 
 
@@ -503,8 +503,7 @@ def _loose_shapes(shape_strokes: list, used_strokes: set[str]) -> list[UIElement
             elements.append(UIElement("line", x1, y1, max(8, x2-x1), max(8, y2-y1), confidence=confidence,
                                        alternatives=["panel"], source_stroke_ids=[stroke.stroke_id]))
         elif shape == "ellipse":
-            # A closed oval is geometry, not automatically a radio control. Keeping
-            # it as a transparent outline lets face details and other ink remain visible.
+            # Not a radio button by default. An ellipse is only an outline, so ink inside it stays visible.
             elements.append(UIElement("ellipse", x1, y1, max(18, x2-x1), max(18, y2-y1), confidence=0.78,
                                        alternatives=["panel", "radio_button"], source_stroke_ids=[stroke.stroke_id]))
     return elements
@@ -514,7 +513,7 @@ def recognize_sketch(
     document: DesignDocument, ocr: OCRCallable | None = None, *,
     on_grouping_skipped: Callable[[], None] | None = None,
 ) -> list[UIElement]:
-    """Convert freehand strokes into candidate GUI elements, with honest uncertainty."""
+    """Convert freehand strokes into candidate GUI elements."""
     strokes = document.strokes
     shape_strokes: list[tuple[Stroke, str, float, tuple[float, float, float, float]]] = []
     for stroke in strokes:
@@ -579,5 +578,5 @@ def recognize_sketch(
         used_strokes.update(stroke_id for label in labels for stroke_id in label.source_stroke_ids)
 
     elements.extend(_loose_shapes(shape_strokes, used_strokes))
-    # Unrecognized ink remains as editable artwork; do not invent a fake panel.
+    # Strokes that no element uses stay in the document as ink.
     return elements
