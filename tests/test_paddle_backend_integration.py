@@ -12,7 +12,7 @@ from sketch2gui.ocr.paddle_backend import PaddleOCRBackend
 
 
 class PaddleBackendIntegrationTests(unittest.TestCase):
-    def test_backend_loads_expected_model_and_passes_binary_preprocessed_image(self):
+    def test_backend_loads_expected_model_and_passes_a_prepared_image(self):
         observed = {}
 
         class FakeTextRecognition:
@@ -23,7 +23,6 @@ class PaddleBackendIntegrationTests(unittest.TestCase):
                 observed["batch_size"] = batch_size
                 with Image.open(input) as prepared:
                     observed["mode"] = prepared.mode
-                    observed["colors"] = set(prepared.convert("RGB").tobytes())
                     observed["size"] = prepared.size
                 return [{"input_path": input, "rec_text": "Search", "rec_score": 0.82}]
 
@@ -39,8 +38,7 @@ class PaddleBackendIntegrationTests(unittest.TestCase):
         self.assertEqual(observed["model_name"], "en_PP-OCRv5_mobile_rec")
         self.assertEqual(observed["batch_size"], 1)
         self.assertEqual(observed["mode"], "RGB")
-        self.assertTrue(observed["size"][0] > 30)
-        self.assertTrue(observed["colors"].issubset({0, 255}))
+        self.assertEqual(observed["size"][1], 48)
         self.assertEqual(result.text, "Search")
         self.assertAlmostEqual(result.confidence, 0.82)
         self.assertGreaterEqual(result.duration_ms, 0)

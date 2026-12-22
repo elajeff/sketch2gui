@@ -398,6 +398,20 @@ class GeometryTests(unittest.TestCase):
         row = [image.getpixel((x, image.height // 2)) < 128 for x in range(image.width)]
         self.assertGreaterEqual(sum(row), 2 * 0.03 * image.height)
 
+    def test_mouse_steps_are_smoothed_for_ocr(self):
+        steps = [point for i in range(20) for point in ((60 + 4 * i, 50 + 4 * i), (64 + 4 * i, 50 + 4 * i))]
+        images = []
+
+        def ocr(image):
+            images.append(image.convert("L"))
+            return SimpleNamespace(text="x", confidence=0.95)
+
+        recognize_sketch(DesignDocument(strokes=[Stroke(steps), line(150, 50, 150, 126)]), ocr=ocr)
+        image = images[0]
+        # Where the ink starts in each row. A straight diagonal moves about a pixel per row, a step 12.
+        starts = [next(x for x in range(image.width) if image.getpixel((x, y)) < 128) for y in range(60, 220)]
+        self.assertLess(max(b - a for a, b in zip(starts, starts[1:])), 5)
+
     def test_empty_ocr_text_does_not_create_a_label(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),
