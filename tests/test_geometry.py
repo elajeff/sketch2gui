@@ -112,7 +112,7 @@ class GeometryTests(unittest.TestCase):
         fake_ocr = lambda image: SimpleNamespace(text="Search", confidence=0.82)
         elements = recognize_sketch(DesignDocument(strokes=[outer, *label_strokes]), ocr=fake_ocr)
         self.assertEqual(elements[0].element_type, "search_field")
-        self.assertEqual(elements[0].text, "Search")
+        self.assertEqual((elements[0].text, elements[0].placeholder), ("", "Search"))
         self.assertAlmostEqual(elements[0].ocr_confidence, 0.82)
         self.assertFalse(elements[0].needs_review)
 
@@ -125,7 +125,7 @@ class GeometryTests(unittest.TestCase):
             DesignDocument(strokes=[outer, *label_strokes]), ocr=lambda image: result
         )
 
-        self.assertEqual(elements[0].text, "Search")
+        self.assertEqual(elements[0].placeholder, "Search")
         self.assertIsNone(elements[0].ocr_confidence)
         self.assertTrue(elements[0].needs_review)
 
@@ -137,7 +137,7 @@ class GeometryTests(unittest.TestCase):
         elements = recognize_sketch(DesignDocument(strokes=[outer, *label_strokes]), ocr=fake_ocr)
 
         self.assertEqual(elements[0].element_type, "search_field")
-        self.assertEqual(elements[0].text, "Search")
+        self.assertEqual(elements[0].placeholder, "Search")
         self.assertTrue(elements[0].needs_review)
         self.assertAlmostEqual(elements[0].ocr_confidence, 0.20)
 
