@@ -59,12 +59,14 @@ def _line_straightness(stroke: Stroke) -> float:
     return direct / max(travel, 1e-6)
 
 
-def _ellipse_error(stroke: Stroke) -> float:
+def _corner_gap(stroke: Stroke) -> float:
+    """Average distance from the bounding box corners to the stroke, in half widths and heights."""
     x1, y1, x2, y2 = stroke_bounds(stroke)
-    rx, ry = max((x2 - x1) / 2, 1), max((y2 - y1) / 2, 1)
-    cx, cy = (x1 + x2) / 2, (y1 + y2) / 2
-    values = [abs(math.sqrt(((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2) - 1) for x, y in stroke.points]
-    return sum(values) / len(values)
+    rx, ry = (x2 - x1) / 2, (y2 - y1) / 2
+    return sum(
+        min(math.hypot((x - corner_x) / rx, (y - corner_y) / ry) for x, y in stroke.points)
+        for corner_x in (x1, x2) for corner_y in (y1, y2)
+    ) / 4
 
 
 def classify_stroke(stroke: Stroke) -> tuple[str, float] | None:
@@ -78,15 +80,11 @@ def classify_stroke(stroke: Stroke) -> tuple[str, float] | None:
     if _is_closed(stroke):
         if width < 14 or height < 14:
             return None
-        ellipse_error = _ellipse_error(stroke)
-        points = stroke.points
-        area = abs(sum(ax * by - bx * ay for (ax, ay), (bx, by) in zip(points, [*points[1:], points[0]]))) / 2
-        # An ellipse fills about pi/4 of its bounding box, a hand-drawn box more.
-        # The margin above pi/4 is for small circles snapped to whole pixels.
-        if ellipse_error < 0.13 and area / (width * height) < 0.82:
-            return "ellipse", max(0.55, min(0.92, 0.92 - ellipse_error * 1.8))
-        confidence = 0.88 if ellipse_error > 0.20 else 0.70
-        return "rectangle", confidence
+        # The gap is about 0.41 for an ellipse and close to 0 for a box, even a shaky one.
+        corner_gap = _corner_gap(stroke)
+        if corner_gap >= 0.35:
+            return "ellipse", 0.85
+        return "rectangle", 0.88 if corner_gap < 0.20 else 0.70
     if _line_straightness(stroke) >= 0.88 and max(width, height) >= 24:
         return "line", min(0.97, 0.70 + _line_straightness(stroke) * 0.28)
     return None
