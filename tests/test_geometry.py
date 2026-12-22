@@ -114,6 +114,18 @@ class GeometryTests(unittest.TestCase):
         self.assertEqual(outer_element.element_type, "table")
         self.assertIn("panel", outer_element.alternatives)
 
+    def test_panel_keeps_its_title_and_circle(self):
+        title = [line(60, 50, 60, 70), line(60, 60, 72, 60), line(72, 50, 72, 70)]
+        button = rectangle(80, 200, 200, 240)
+        for contents in ([*title, button, ellipse(300, 220, 15, 15)], [*title, ellipse(300, 220, 15, 15)]):
+            with self.subTest(contents=len(contents)):
+                elements = recognize_sketch(
+                    DesignDocument(strokes=[rectangle(40, 40, 400, 280), *contents]),
+                    ocr=lambda image: SimpleNamespace(text="Hi", confidence=0.95),
+                )
+                kinds = {element.element_type for element in elements}
+                self.assertEqual(kinds, {"panel", "label", "ellipse"})
+
     def test_ocr_keyword_suggests_search_field(self):
         outer = rectangle(20, 20, 320, 80)
         label_strokes = [Stroke([(45, 41), (49, 46), (53, 42), (57, 47), (62, 41)])]
