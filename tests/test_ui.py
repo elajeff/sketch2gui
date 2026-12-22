@@ -9,7 +9,7 @@ from PIL import Image
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEvent, QPoint, Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QColor, QPalette
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QComboBox, QLineEdit, QMessageBox, QPushButton, QTableWidget
 
@@ -70,6 +70,25 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(self.window.review_button.text(), "0 to review")
         self.assertIsInstance(self.window.preview._widgets[0], QLineEdit)
         self.assertIn("QLineEdit", self.window.code_editor.toPlainText())
+
+    def test_preview_text_stays_dark_under_a_dark_system_palette(self):
+        light = self.app.palette()
+        dark = QPalette(light)
+        for role in (QPalette.ColorRole.WindowText, QPalette.ColorRole.Text):
+            dark.setColor(role, QColor("white"))
+        self.app.setPalette(dark)
+        self.addCleanup(self.app.setPalette, light)
+        self.show_elements(UIElement("checkbox", 20, 30, 300, 60, text="Remember me"))
+        self.window.resize(1280, 800)
+        self.window.show()
+        self.app.processEvents()
+
+        image = self.window.preview._widgets[0].grab().toImage()
+        # Skip the tick box on the left and look only at the text.
+        darkest = min(image.pixelColor(x, y).lightness()
+                      for x in range(30, image.width()) for y in range(image.height()))
+
+        self.assertLess(darkest, 150)
 
     def test_preview_click_selects_component_without_activating_it(self):
         button = UIElement("button", 20, 30, 180, 45, text="Run")
