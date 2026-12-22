@@ -247,6 +247,37 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(self.window.document.name, "login")
         self.assertIn("setWindowTitle('login')", self.window.code_editor.toPlainText())
 
+    def type_label(self, text):
+        """Type into the Text field and leave the cursor there."""
+        self.window.show()
+        self.window.activateWindow()
+        self.app.processEvents()
+        self.window.select_element(self.element.element_id)
+        field = self.window.properties.text_edit
+        field.setFocus()
+        QTest.keyClicks(field, text)
+
+    def test_clicking_the_canvas_keeps_the_typed_label(self):
+        self.type_label("Login")
+        QTest.mouseClick(self.window.canvas, Qt.MouseButton.LeftButton, pos=self.window.canvas.rect().center())
+        self.assertEqual(self.element.text, "Login")
+
+    def test_saving_includes_the_label_being_typed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.window._current_file = Path(folder) / "design.json"
+            self.type_label("Login")
+            self.window.save_action.trigger()
+            saved = json.loads(self.window._current_file.read_text(encoding="utf-8"))
+        self.assertEqual(saved["elements"][0]["text"], "Login")
+
+    def test_closing_asks_about_the_label_being_typed(self):
+        self.window._saved_state = self.window.document.snapshot()
+        self.type_label("Login")
+        with patch("sketch2gui.ui.main_window.QMessageBox.warning",
+                   return_value=QMessageBox.StandardButton.Cancel) as warning:
+            self.window.close()
+        warning.assert_called_once()
+
     def test_open_project_cancel_preserves_unsaved_changes(self):
         with tempfile.TemporaryDirectory(dir=Path.cwd()) as folder:
             project_path = Path(folder) / "replacement.json"
