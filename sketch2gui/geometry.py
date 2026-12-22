@@ -626,6 +626,7 @@ def recognize_sketch(
             ocr_confidence=ocr_confidence,
             table_rows=len(rules) + 1 if element_type == "table" else 3,
             table_columns=len(vertical_rules) + 1 if element_type == "table" else 3,
+            checked=bool(contained) and _is_checkbox_square(x2 - x1, y2 - y1),
         ))
 
     if ocr:

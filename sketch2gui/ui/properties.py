@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLabel, QComboBox, QLineEdit, QSpinBox, QGroupBox, QPushButton
+from PySide6.QtWidgets import QWidget, QVBoxLayout, QFormLayout, QLabel, QComboBox, QLineEdit, QSpinBox, QGroupBox, QPushButton, QCheckBox
 
 from ..models import MAX_CHART_VALUES, MAX_TABLE_SIZE, SUPPORTED_ELEMENT_TYPES, UIElement, normalize_chart_values
 
@@ -41,6 +41,8 @@ class PropertiesPanel(QWidget):
         general.addRow("Type", self.type_combo)
         general.addRow("Text / label", self.text_edit)
         general.addRow("Placeholder", self.placeholder_edit)
+        self.checked_box = QCheckBox()
+        general.addRow("Ticked", self.checked_box)
         outer.addWidget(general_box)
 
         chart_box = QGroupBox("Chart data")
@@ -87,6 +89,7 @@ class PropertiesPanel(QWidget):
 
         self.type_combo.currentIndexChanged.connect(self._type_changed)
         self.accept_button.clicked.connect(lambda: self._send("confirmed", True))
+        self.checked_box.toggled.connect(lambda checked: self._send("checked", checked))
         self.text_edit.editingFinished.connect(lambda: self._send("text", self.text_edit.text()))
         self.chart_values_edit.editingFinished.connect(self._chart_values_changed)
         self.table_rows_spin.valueChanged.connect(lambda value: self._send("table_rows", value))
@@ -136,13 +139,14 @@ class PropertiesPanel(QWidget):
         enabled = element is not None
         self.accept_button.setVisible(enabled and not element.confirmed)
         for control in (self.type_combo, self.text_edit, self.placeholder_edit,
-                        self.x_spin, self.y_spin, self.width_spin, self.height_spin, self.chart_values_edit, self.table_rows_spin, self.table_columns_spin):
+                        self.x_spin, self.y_spin, self.width_spin, self.height_spin, self.chart_values_edit, self.table_rows_spin, self.table_columns_spin, self.checked_box):
             control.setEnabled(enabled)
         if not element:
             self.heading.setText("Select a component")
             self.hint.setText("Click an element in the preview or canvas to inspect it.")
             self.text_edit.clear()
             self.placeholder_edit.clear()
+            self.checked_box.setChecked(False)
             self.chart_values_edit.clear()
             self.table_rows_spin.setValue(3)
             self.table_columns_spin.setValue(3)
@@ -155,6 +159,8 @@ class PropertiesPanel(QWidget):
         self.type_combo.setCurrentIndex(max(0, index))
         self.text_edit.setText(element.text)
         self.placeholder_edit.setText(element.placeholder)
+        self.checked_box.setChecked(element.checked)
+        self.checked_box.setEnabled(element.element_type == "checkbox")
         self.chart_values_edit.setText(", ".join(f"{value:g}" for value in element.chart_values))
         self.chart_values_edit.setEnabled(element.element_type == "chart")
         self.table_rows_spin.setValue(element.table_rows)

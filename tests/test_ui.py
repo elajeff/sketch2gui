@@ -93,6 +93,19 @@ class MainWindowEditingTests(unittest.TestCase):
 
         self.assertLess(darkest, 150)
 
+    def test_ticking_a_checkbox_in_properties_shows_in_the_preview(self):
+        checkbox = UIElement("checkbox", 20, 30, 300, 60, text="Remember me")
+        self.show_elements(checkbox)
+        self.window.select_element(checkbox.element_id)
+        before = self.window.preview._widgets[0].grab().toImage()
+
+        self.window.properties.checked_box.click()
+
+        self.assertTrue(self.window.document.elements[0].checked)
+        self.assertNotEqual(self.window.preview._widgets[0].grab().toImage(), before)
+        self.window.undo()
+        self.assertFalse(self.window.document.elements[0].checked)
+
     def test_preview_click_selects_component_without_activating_it(self):
         button = UIElement("button", 20, 30, 180, 45, text="Run")
         self.show_elements(button)
