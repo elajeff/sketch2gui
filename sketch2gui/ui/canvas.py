@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, Signal, QPointF, QRectF
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QFont
 from PySide6.QtWidgets import QWidget
 
-from ..models import COMPONENT_NAMES, DEFAULT_DROPDOWN_OPTIONS, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
+from ..models import COMPONENT_NAMES, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
 from .painting import paint_chart, paint_tick
 
 
@@ -414,7 +414,7 @@ class DrawingCanvas(QWidget):
             elif element.element_type in ("text_field", "search_field", "dropdown"):
                 painter.drawRoundedRect(int(x), int(y), int(w), int(h), 4, 4)
                 if element.element_type == "dropdown":
-                    shown = DEFAULT_DROPDOWN_OPTIONS[0]
+                    shown = element.dropdown_items[0]
                 else:
                     text = "●" * len(element.text) if element.is_password else element.text
                     shown = text or element.placeholder or DEFAULT_PLACEHOLDER[element.element_type]

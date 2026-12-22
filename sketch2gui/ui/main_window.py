@@ -645,7 +645,7 @@ class MainWindow(QMainWindow):
         if field in ("x", "y", "width", "height"):
             self.preview.update_geometry()
             self._refresh_all(rebuild_preview=False)
-        elif field in ("text", "placeholder"):
+        elif field in ("text", "placeholder", "options"):
             self.preview.update_text(element)
             self._refresh_all(rebuild_preview=False)
         else:

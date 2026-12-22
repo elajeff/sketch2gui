@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from sketch2gui.codegen import generate_python
-from sketch2gui.models import DEFAULT_DROPDOWN_OPTIONS, DesignDocument, Stroke, UIElement
+from sketch2gui.models import DesignDocument, Stroke, UIElement
 
 
 class CodeGenerationTests(unittest.TestCase):
@@ -126,7 +126,7 @@ class CodeGenerationTests(unittest.TestCase):
                 UIElement("search_field", 100, 175, 180, 32, placeholder="Search"),
                 UIElement("label", 100, 220, 100, 25, text="Title"),
                 UIElement("checkbox", 100, 260, 120, 28, text="Agree"),
-                UIElement("dropdown", 230, 80, 130, 35),
+                UIElement("dropdown", 230, 80, 130, 35, text="Size", options=["Small", "Large"]),
                 UIElement("radio_button", 230, 130, 120, 28, text="Option"),
                 UIElement("table", 400, 40, 250, 120, table_rows=2,
                           table_columns=2, table_cells=[["Name", "Room"], ["Ada", "Lab"]]),
@@ -164,7 +164,7 @@ class CodeGenerationTests(unittest.TestCase):
             dropdown = window.findChildren(QComboBox)[0]
             self.assertEqual(
                 [dropdown.itemText(index) for index in range(dropdown.count())],
-                list(DEFAULT_DROPDOWN_OPTIONS),
+                ["Size", "Small", "Large"],
             )
             self.assertTrue(any(widget.text() == "Option" for widget in window.findChildren(QRadioButton)))
 

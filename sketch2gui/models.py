@@ -16,7 +16,7 @@ COMPONENT_NAMES = {
     "chart": "Chart", "ellipse": "Ellipse",
 }
 
-DEFAULT_DROPDOWN_OPTIONS = ("Choose...", "Option 1", "Option 2")
+DEFAULT_DROPDOWN_OPTIONS = ("Option 1", "Option 2")
 DEFAULT_PLACEHOLDER = {"search_field": "Search...", "text_field": "Enter text..."}
 
 MAX_PROJECT_STROKES = 2_000
@@ -103,6 +103,7 @@ class UIElement:
     table_columns: int = 3
     table_cells: list[list[str]] = field(default_factory=list)
     checked: bool = False
+    options: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if self.element_type not in COMPONENT_NAMES:
@@ -139,6 +140,11 @@ class UIElement:
     @property
     def needs_review(self) -> bool:
         return not self.confirmed and self.confidence < 0.68
+
+    @property
+    def dropdown_items(self) -> list[str]:
+        """The text shown until something is picked, then the choices."""
+        return [self.text or "Choose...", *(self.options or DEFAULT_DROPDOWN_OPTIONS)]
 
     @property
     def is_password(self) -> bool:
@@ -188,6 +194,7 @@ class UIElement:
             "table_columns": self.table_columns,
             "table_cells": [list(row) for row in self.table_cells],
             "checked": self.checked,
+            "options": list(self.options),
         }
 
     @classmethod
@@ -199,10 +206,13 @@ class UIElement:
             raise ValueError("Project element bounds must be a JSON object")
         alternatives = data.get("alternatives", [])
         source_stroke_ids = data.get("source_stroke_ids", [])
+        options = data.get("options", [])
         if not isinstance(source_stroke_ids, list):
             raise ValueError("Project source stroke IDs must be a JSON array")
         if not isinstance(alternatives, list):
             raise ValueError("Project element alternatives must be a JSON array")
+        if not isinstance(options, list):
+            raise ValueError("Project dropdown choices must be a JSON array")
         return cls(
             element_type=str(data.get("type", "panel")),
             x=float(bounds.get("x", 0)), y=float(bounds.get("y", 0)),
@@ -216,6 +226,7 @@ class UIElement:
             chart_values=data.get("chart_values", []),
             table_rows=data.get("table_rows", 3), table_columns=data.get("table_columns", 3),
             table_cells=data.get("table_cells", []), checked=bool(data.get("checked", False)),
+            options=[str(x) for x in options],
         )
 
 
@@ -373,6 +384,8 @@ class DesignDocument:
             return {field: str(value)}
         if field in ("checked", "confirmed"):
             return {field: bool(value)}
+        if field == "options" and element.element_type == "dropdown":
+            return {field: [str(option) for option in value]}
         if field == "chart_values" and element.element_type == "chart":
             return {field: normalize_chart_values(value)}
         if field in ("table_rows", "table_columns") and element.element_type == "table":
