@@ -3,14 +3,30 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Callable
-from typing import Any
+from collections.abc import Callable, Sequence
+from typing import Any, NamedTuple
 
-from .models import DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, overlap_ratio
+from .models import DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement
 from .sample_images import draw_ink, ink_bounds
 
 OCRCallable = Callable[[Any], Any]
-BoundedStroke = tuple[Stroke, tuple[float, float, float, float]]
+
+
+class Side(NamedTuple):
+    """One straight part of a drawing, from left to right or top to bottom."""
+    stroke_ids: frozenset[str]
+    start: tuple[float, float]
+    end: tuple[float, float]
+
+    @property
+    def length(self) -> float:
+        return _distance(self.start, self.end)
+
+
+# Shorter straight parts belong to letters.
+MIN_SIDE = 12
+# How far apart two sides may end at a corner, as a share of the shorter side.
+MAX_CORNER_GAP = 0.25
 # Pairing every line with every other line becomes expensive on dense sketches.
 MAX_LINE_STROKES = 120
 # Share of the box a table line has to cross. Tall letters cover less.
@@ -104,12 +120,11 @@ def _area(bounds: tuple[float, float, float, float]) -> float:
     return (bounds[2] - bounds[0]) * (bounds[3] - bounds[1])
 
 
-def _is_letter(shape: Stroke, strokes: list[Stroke]) -> bool:
+def _is_letter(bounds: tuple[float, float, float, float], strokes: list[Stroke]) -> bool:
     """Tell a closed letter such as D or O from a drawn box or circle by how it sits in its line of writing."""
-    x1, y1, x2, y2 = bounds = stroke_bounds(shape)
+    x1, y1, x2, y2 = bounds
     height = y2 - y1
-    # No letter reaches all four corners of its bounds.
-    if x2 - x1 > height * 1.5 or max(_corner_gaps(shape)) < 0.25:
+    if x2 - x1 > height * 1.5:
         return False
     spans: list[list[float]] = []
     writing_height = 0.0
@@ -147,18 +162,18 @@ def _is_inside(bounds: tuple[float, float, float, float], stroke: Stroke) -> boo
 
 
 def _horizontal_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) -> bool:
+    """Return whether a stroke looks like a table line. It may stop short of the outline or cross it."""
     x1, y1, x2, y2 = stroke_bounds(stroke)
     outer_w, outer_h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    return (x2 - x1 >= outer_w * MIN_RULE_SPAN and (y2 - y1) <= max(6, outer_h * 0.09)
-            and x1 > bounds[0] and x2 < bounds[2] and y1 > bounds[1] and y2 < bounds[3])
+    return (min(x2, bounds[2]) - max(x1, bounds[0]) >= outer_w * MIN_RULE_SPAN
+            and y2 - y1 <= max(6, outer_h * 0.09, (x2 - x1) * 0.05) and y1 > bounds[1] and y2 < bounds[3])
 
 
 def _vertical_rule(stroke: Stroke, bounds: tuple[float, float, float, float]) -> bool:
-    """Return whether a stroke looks like an internal vertical table divider."""
     x1, y1, x2, y2 = stroke_bounds(stroke)
     outer_w, outer_h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    return (y2 - y1 >= outer_h * MIN_RULE_SPAN and (x2 - x1) <= max(6, outer_w * 0.09)
-            and x1 > bounds[0] and x2 < bounds[2] and y1 > bounds[1] and y2 < bounds[3])
+    return (min(y2, bounds[3]) - max(y1, bounds[1]) >= outer_h * MIN_RULE_SPAN
+            and x2 - x1 <= max(6, outer_w * 0.09, (y2 - y1) * 0.05) and x1 > bounds[0] and x2 < bounds[2])
 
 
 def _axis_line_kind(stroke: Stroke) -> str | None:
@@ -174,114 +189,10 @@ def _axis_line_kind(stroke: Stroke) -> str | None:
     return None
 
 
-def _distinct_coordinates(values: list[float], tolerance: float) -> list[float]:
-    """Merge near-identical coordinates caused by double-traced freehand lines."""
-    centers: list[float] = []
-    for value in sorted(values):
-        if not centers or value - centers[-1] > tolerance:
-            centers.append(value)
-        else:
-            centers[-1] = (centers[-1] + value) / 2
-    return centers
-
-
-def _split_by_direction(strokes: list[Stroke]) -> tuple[list[BoundedStroke], list[BoundedStroke]]:
-    """Return the horizontal and vertical line strokes, each paired with its bounds."""
-    horizontal: list[tuple[Stroke, tuple[float, float, float, float]]] = []
-    vertical: list[tuple[Stroke, tuple[float, float, float, float]]] = []
-    for stroke in strokes:
-        kind = _axis_line_kind(stroke)
-        if kind == "horizontal":
-            horizontal.append((stroke, stroke_bounds(stroke)))
-        elif kind == "vertical":
-            vertical.append((stroke, stroke_bounds(stroke)))
-    return horizontal, vertical
-
-
-def _largest_without_overlap(candidates: list[tuple[UIElement, set[str]]], max_overlap: float) -> tuple[list[UIElement], set[str]]:
-    """Keep the largest candidates and drop any that mostly cover one already kept."""
-    candidates.sort(key=lambda candidate: candidate[0].width * candidate[0].height, reverse=True)
-    accepted: list[tuple[UIElement, set[str]]] = []
-    for element, ids in candidates:
-        if all(overlap_ratio(element, kept) < max_overlap for kept, _ in accepted):
-            accepted.append((element, ids))
-    return [element for element, _ in accepted], set().union(*(ids for _, ids in accepted))
-
-
-def _detect_multistroke_tables(
-    strokes: list[Stroke], horizontal: list[BoundedStroke], vertical: list[BoundedStroke],
-) -> tuple[list[UIElement], set[str]]:
-    """Recognize a simple table drawn as separate horizontal/vertical strokes.
-
-    Requires a rectangular pair of horizontal edges, matching vertical sides,
-    and at least one internal row/column divider.
-    """
-    candidates: list[tuple[UIElement, set[str]]] = []
-    for i, (_first, a) in enumerate(horizontal):
-        for _second, b in horizontal[i + 1:]:
-            ya, yb = (a[1] + a[3]) / 2, (b[1] + b[3]) / 2
-            if ya == yb:
-                continue
-            top_box, bottom_box = (a, b) if ya < yb else (b, a)
-            top_y = (top_box[1] + top_box[3]) / 2
-            bottom_y = (bottom_box[1] + bottom_box[3]) / 2
-            height = bottom_y - top_y
-            if height < 30:
-                continue
-            shorter_width = min(top_box[2] - top_box[0], bottom_box[2] - bottom_box[0])
-            overlap = min(top_box[2], bottom_box[2]) - max(top_box[0], bottom_box[0])
-            if shorter_width <= 0 or overlap / shorter_width < 0.68:
-                continue
-
-            left = (top_box[0] + bottom_box[0]) / 2
-            right = (top_box[2] + bottom_box[2]) / 2
-            width = right - left
-            if width < 55:
-                continue
-            tolerance = max(10.0, min(22.0, min(width, height) * 0.10))
-
-            member_h = []
-            for stroke, box in horizontal:
-                cy = (box[1] + box[3]) / 2
-                span = min(right, box[2]) - max(left, box[0])
-                if (top_y - tolerance <= cy <= bottom_y + tolerance
-                        and span >= width * 0.68
-                        and box[0] <= left + tolerance and box[2] >= right - tolerance):
-                    member_h.append((stroke, box))
-
-            member_v = []
-            for stroke, box in vertical:
-                cx = (box[0] + box[2]) / 2
-                span = min(bottom_y, box[3]) - max(top_y, box[1])
-                if (left - tolerance <= cx <= right + tolerance
-                        and span >= height * 0.68
-                        and box[1] <= top_y + tolerance and box[3] >= bottom_y - tolerance):
-                    member_v.append((stroke, box))
-
-            v_xs = [(box[0] + box[2]) / 2 for _, box in member_v]
-            if not (any(abs(x - left) <= tolerance for x in v_xs)
-                    and any(abs(x - right) <= tolerance for x in v_xs)):
-                continue
-            h_levels = _distinct_coordinates(
-                [(box[1] + box[3]) / 2 for _, box in member_h], max(6.0, height * 0.035)
-            )
-            v_levels = _distinct_coordinates(v_xs, max(6.0, width * 0.025))
-            if len(h_levels) < 2 or len(v_levels) < 2:
-                continue
-            if len(h_levels) < 3 and len(v_levels) < 3:
-                continue
-
-            member_ids = {stroke.stroke_id for stroke, _ in (*member_h, *member_v)}
-            element = UIElement(
-                "table", left, top_y, width, height,
-                confidence=0.84, alternatives=["panel"], confirmed=False,
-                table_rows=len(h_levels) - 1, table_columns=len(v_levels) - 1,
-                source_stroke_ids=[s.stroke_id for s in strokes if s.stroke_id in member_ids],
-            )
-            candidates.append((element, member_ids))
-
-    # Prefer a whole table over smaller candidate grids formed by adjacent rows.
-    return _largest_without_overlap(candidates, 0.65)
+def _count_lines(positions: list[float], size: float) -> int:
+    """Count table lines, taking one that was traced twice as one."""
+    positions = sorted(positions)
+    return len(positions) - sum(b - a <= max(6.0, size * 0.035) for a, b in zip(positions, positions[1:]))
 
 
 def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, float]):
@@ -376,57 +287,109 @@ def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list
     return [group for group in groups if len(group) >= 2]
 
 
-def _detect_multistroke_rectangles(
-    horizontal: list[BoundedStroke], vertical: list[BoundedStroke],
-) -> tuple[list[UIElement], set[str]]:
-    """Group four separate axis-aligned strokes into a box outline."""
-    candidates = []
-    for index, (top_stroke, top_box) in enumerate(horizontal):
-        top_y = (top_box[1] + top_box[3]) / 2
-        top_width = top_box[2] - top_box[0]
-        if top_width < 35:
-            continue
-        for bottom_stroke, bottom_box in horizontal[index + 1:]:
-            bottom_y = (bottom_box[1] + bottom_box[3]) / 2
-            height = abs(bottom_y - top_y)
-            if height < 25:
-                continue
-            upper, lower = (top_box, bottom_box) if top_y < bottom_y else (bottom_box, top_box)
-            top_y2 = (upper[1] + upper[3]) / 2
-            bottom_y2 = (lower[1] + lower[3]) / 2
-            short_width = min(upper[2] - upper[0], lower[2] - lower[0])
-            overlap = min(upper[2], lower[2]) - max(upper[0], lower[0])
-            if short_width <= 0 or overlap / short_width < 0.78:
-                continue
-            left = (upper[0] + lower[0]) / 2
-            right = (upper[2] + lower[2]) / 2
-            width = right - left
-            if width < 35:
-                continue
-            tolerance = max(8.0, min(18.0, min(width, height) * 0.09))
-            side_candidates = []
-            for x_expected in (left, right):
-                matches = []
-                for stroke, box in vertical:
-                    cx = (box[0] + box[2]) / 2
-                    span = min(bottom_y2, box[3]) - max(top_y2, box[1])
-                    if (abs(cx - x_expected) <= tolerance and span >= height * 0.72
-                            and box[1] <= top_y2 + tolerance and box[3] >= bottom_y2 - tolerance):
-                        matches.append((abs(cx - x_expected), stroke, box))
-                if not matches:
-                    side_candidates = []
-                    break
-                side_candidates.append(min(matches, key=lambda item: item[0]))
-            if len(side_candidates) != 2 or side_candidates[0][1].stroke_id == side_candidates[1][1].stroke_id:
-                continue
-            ids = {top_stroke.stroke_id, bottom_stroke.stroke_id,
-                   side_candidates[0][1].stroke_id, side_candidates[1][1].stroke_id}
-            element = UIElement("panel", left, top_y2, width, bottom_y2-top_y2,
-                                confidence=0.56, alternatives=["button", "text_field"],
-                                confirmed=False, source_stroke_ids=[top_stroke.stroke_id, bottom_stroke.stroke_id, side_candidates[0][1].stroke_id, side_candidates[1][1].stroke_id])
-            candidates.append((element, ids))
+def _straight_parts(points: Sequence[tuple[float, float]], tolerance: float) -> list[tuple[float, float]]:
+    """Reduce a stroke to its corners and ends (Ramer-Douglas-Peucker)."""
+    (x1, y1), (x2, y2) = points[0], points[-1]
+    length = math.hypot(x2 - x1, y2 - y1)
+    if length < 1:
+        distances = [math.hypot(x - x1, y - y1) for x, y in points]
+    else:
+        distances = [abs((x2 - x1) * (y1 - y) - (x1 - x) * (y2 - y1)) / length for x, y in points]
+    split = max(range(len(points)), key=distances.__getitem__)
+    if distances[split] <= tolerance:
+        return [points[0], points[-1]]
+    return _straight_parts(points[:split + 1], tolerance)[:-1] + _straight_parts(points[split:], tolerance)
 
-    return _largest_without_overlap(candidates, 0.82)
+
+def _find_sides(strokes: list[Stroke]) -> tuple[list[Side], list[Side]]:
+    """Return the horizontal and vertical straight parts of all strokes, however many each stroke has."""
+    horizontal: list[Side] = []
+    vertical: list[Side] = []
+    for stroke in strokes:
+        if len(stroke.points) < 2:
+            continue
+        x1, y1, x2, y2 = stroke_bounds(stroke)
+        corners = _straight_parts(stroke.points, max(3.0, min(x2 - x1, y2 - y1) * 0.12))
+        runs: list[tuple[bool | None, tuple[float, float], tuple[float, float]]] = []
+        for start, end in zip(corners, corners[1:]):
+            dx, dy = abs(end[0] - start[0]), abs(end[1] - start[1])
+            across = True if dy <= dx * 0.4 else False if dx <= dy * 0.4 else None
+            if runs and runs[-1][0] == across:
+                start = runs.pop()[1]
+            runs.append((across, start, end))
+        for across, start, end in runs:
+            if across is not None and _distance(start, end) >= MIN_SIDE:
+                axis = 0 if across else 1
+                first, last = sorted((start, end), key=lambda point: point[axis])
+                (horizontal if across else vertical).append(Side(frozenset([stroke.stroke_id]), first, last))
+    for sides, axis in ((horizontal, 0), (vertical, 1)):
+        # A side can be drawn in two pieces.
+        sides.extend([
+            Side(a.stroke_ids | b.stroke_ids, a.start, b.end) for a in sides for b in sides
+            if a.start[axis] < b.start[axis] and a.end[axis] < b.end[axis]
+            and _distance(a.end, b.start) <= min(a.length, b.length) * 0.2
+        ])
+    return horizontal, vertical
+
+
+def _find_boxes(strokes: list[Stroke]) -> list[tuple[list[str], float, tuple[float, float, float, float]]]:
+    """Find four sides whose corners roughly meet, as (stroke ids, confidence, bounds)."""
+    horizontal, vertical = _find_sides(strokes)
+    lengths = {s.stroke_id: sum(_distance(a, b) for a, b in zip(s.points, s.points[1:])) for s in strokes}
+    candidates = []
+    for top in horizontal:
+        for left in vertical:
+            if not _corner_meets(top.start, left.start, top, left):
+                continue
+            for right in vertical:
+                if right is left or not _corner_meets(top.end, right.start, top, right):
+                    continue
+                for bottom in horizontal:
+                    if (bottom is top or not _corner_meets(bottom.start, left.end, bottom, left)
+                            or not _corner_meets(bottom.end, right.end, bottom, right)):
+                        continue
+                    sides = (top, bottom, left, right)
+                    ids = frozenset().union(*(side.stroke_ids for side in sides))
+                    # Letters have strokes that go elsewhere too.
+                    if sum(side.length for side in sides) < sum(lengths[i] for i in ids) * 0.8:
+                        continue
+                    x1, x2 = (left.start[0] + left.end[0]) / 2, (right.start[0] + right.end[0]) / 2
+                    y1, y2 = (top.start[1] + top.end[1]) / 2, (bottom.start[1] + bottom.end[1]) / 2
+                    if not _has_arms((x1, y1, x2, y2), [s for s in strokes if s.stroke_id not in ids]):
+                        candidates.append((ids, (x1, y1, x2, y2)))
+    boxes: list[tuple[list[str], float, tuple[float, float, float, float]]] = []
+    used: set[str] = set()
+    for ids, bounds in sorted(candidates, key=lambda candidate: _area(candidate[1]), reverse=True):
+        outline = [s for s in strokes if s.stroke_id in ids]
+        # A stroke outlines one box, a box traced twice is still one box, and lines right across a box are table lines.
+        if used.isdisjoint(ids) and not any(
+                _contains(kept, bounds, margin=8) and _area(bounds) > _area(kept) * 0.7
+                or all(_horizontal_rule(s, kept) or _vertical_rule(s, kept) for s in outline) for _, _, kept in boxes):
+            used.update(ids)
+            boxes.append(([s.stroke_id for s in outline], 0.75, bounds))
+    return boxes
+
+
+def _has_arms(bounds: tuple[float, float, float, float], others: list[Stroke]) -> bool:
+    """An E and the stem of the next letter look like a small box, but the arms of letters start on its sides.
+
+    A table line does too, but it reaches the other side.
+    """
+    x1, y1, x2, y2 = bounds
+    if x2 - x1 > (y2 - y1) * 1.5:
+        return False
+    near = min(6.0, (x2 - x1) * 0.12)
+    for other in others:
+        a, b, c, d = stroke_bounds(other)
+        if (d - b <= (c - a) * 0.4 and c - a >= (x2 - x1) * 0.25 and y1 - near <= b and d <= y2 + near
+                and min(abs(a - x1), abs(a - x2)) <= near and not (a <= x1 + near and c >= x2 - near)):
+            return True
+    return False
+
+
+def _corner_meets(a: tuple[float, float], b: tuple[float, float], first: Side, second: Side) -> bool:
+    # Both ways separately, because a rounded corner stops short on both sides.
+    return max(abs(a[0] - b[0]), abs(a[1] - b[1])) <= max(6.0, min(first.length, second.length) * MAX_CORNER_GAP)
 
 
 def _run_ocr(ocr: OCRCallable, image) -> tuple[str, float | None] | None:
@@ -566,29 +529,25 @@ def recognize_sketch(
     shape_strokes: list[tuple[Stroke, str, float, tuple[float, float, float, float]]] = []
     for stroke in strokes:
         result = classify_stroke(stroke)
-        if result and (result[0] == "line" or not _is_letter(stroke, strokes)):
+        # No letter reaches all four corners of its bounds.
+        if result and (result[0] == "line" or max(_corner_gaps(stroke)) < 0.25
+                       or not _is_letter(stroke_bounds(stroke), strokes)):
             shape_strokes.append((stroke, result[0], result[1], stroke_bounds(stroke)))
 
     elements: list[UIElement] = []
     used_strokes: set[str] = set()
     filled_ids: set[str] = set()
-    # Outlines as (stroke ids, confidence, bounds), drawn in one stroke or as four lines.
-    boxes = [([stroke.stroke_id], confidence, bounds) for stroke, shape, confidence, bounds in shape_strokes
-             if shape == "rectangle"]
     ellipse_ids = {stroke.stroke_id for stroke, shape, _, _ in shape_strokes if shape == "ellipse"}
-    horizontal, vertical = _split_by_direction(strokes)
-    if len(horizontal) + len(vertical) <= MAX_LINE_STROKES:
-        tables, table_ids = _detect_multistroke_tables(strokes, horizontal, vertical)
-        outlines, _ = _detect_multistroke_rectangles(
-            [entry for entry in horizontal if entry[0].stroke_id not in table_ids],
-            [entry for entry in vertical if entry[0].stroke_id not in table_ids],
-        )
-        elements.extend(tables)
-        used_strokes.update(table_ids)
-        boxes.extend((box.source_stroke_ids, box.confidence, (box.x, box.y, box.x + box.width, box.y + box.height))
-                     for box in outlines)
+    # Outlines as (stroke ids, confidence, bounds).
+    boxes = []
+    if sum(_axis_line_kind(stroke) is not None for stroke in strokes) <= MAX_LINE_STROKES:
+        boxes = _find_boxes([stroke for stroke in strokes if stroke.stroke_id not in ellipse_ids])
     elif on_grouping_skipped is not None:
         on_grouping_skipped()
+    # Three sides can pass for a closed shape, so look for whole boxes first.
+    boxed_ids = {stroke_id for ids, _, _ in boxes for stroke_id in ids}
+    boxes.extend(([stroke.stroke_id], confidence, bounds) for stroke, shape, confidence, bounds in shape_strokes
+                 if shape == "rectangle" and stroke.stroke_id not in boxed_ids)
 
     outline_ids = {stroke_id for ids, _, _ in boxes for stroke_id in ids}
     for ids, shape_conf, bounds in sorted(boxes, key=lambda box: _area(box[2]), reverse=True):
@@ -618,11 +577,15 @@ def recognize_sketch(
             confidence=min(confidence, shape_conf + 0.12), alternatives=alternatives,
             confirmed=False, source_stroke_ids=[*ids, *children_ids],
             ocr_confidence=ocr_confidence,
-            table_rows=len(rules) + 1 if element_type == "table" else 3,
-            table_columns=len(vertical_rules) + 1 if element_type == "table" else 3,
+            table_rows=_count_lines([stroke_bounds(s)[1] for s in rules], y2 - y1) + 1 if element_type == "table" else 3,
+            table_columns=_count_lines([stroke_bounds(s)[0] for s in vertical_rules], x2 - x1) + 1
+            if element_type == "table" else 3,
         ))
         if contained:
-            filled_ids.add(elements[-1].element_id)
+            left, top, right, bottom = ink_bounds(contained)
+            # Ticks and crosses slant. A flat line is a side of the box that was drawn slightly inside it.
+            if min(right - left, bottom - top) > max(right - left, bottom - top) * 0.35:
+                filled_ids.add(elements[-1].element_id)
 
     if ocr:
         labels = _ocr_labels(strokes, used_strokes | ellipse_ids, ocr)
