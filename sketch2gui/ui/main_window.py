@@ -5,10 +5,10 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThreadPool, QTimer
-from PySide6.QtGui import QAction, QKeySequence, QFont, QTextCursor
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QComboBox, QCheckBox,
-    QSplitter, QPlainTextEdit, QScrollArea, QFileDialog, QMessageBox, QInputDialog,
+    QSplitter, QScrollArea, QFileDialog, QMessageBox, QInputDialog,
     QFrame,
 )
 
@@ -22,6 +22,7 @@ from ..models import (
 from ..project_file import read_project, write_project, write_text
 from ..sample_images import render_strokes, write_labeled_sample
 from .canvas import DRAW_TOOL_NAMES, DrawingCanvas
+from .code_view import CodeView
 from .interpret import InterpretWorker
 from .preview import PreviewSurface
 from .properties import PropertiesPanel
@@ -84,6 +85,28 @@ class MainWindow(QMainWindow):
         root_layout = QVBoxLayout(root)
         root_layout.setContentsMargins(10, 8, 10, 8)
         root_layout.setSpacing(8)
+        root_layout.addLayout(self._build_toolbar())
+
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.addWidget(self._build_canvas_panel())
+        middle_splitter = QSplitter(Qt.Orientation.Vertical)
+        middle_splitter.addWidget(self._build_preview_panel())
+        middle_splitter.addWidget(self._build_code_panel())
+        middle_splitter.setSizes([440, 360])
+
+        self.properties = PropertiesPanel()
+        self.properties.setMinimumWidth(235)
+        splitter.addWidget(middle_splitter)
+        splitter.addWidget(self.properties)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 4)
+        splitter.setStretchFactor(2, 2)
+        splitter.setSizes([470, 630, 290])
+        root_layout.addWidget(splitter, 1)
+        self.setCentralWidget(root)
+        self._connect_signals()
+
+    def _build_toolbar(self) -> QHBoxLayout:
         toolbar = QHBoxLayout()
         self.interpret_button = QPushButton("Interpret sketch")
         self.interpret_button.setStyleSheet("QPushButton { background:#2563EB; color:white; border:0; border-radius:5px; padding:8px 14px; font-weight:600; } QPushButton:hover { background:#1D4ED8; } QPushButton:focus { border:2px solid #93C5FD; }")
@@ -115,9 +138,9 @@ class MainWindow(QMainWindow):
         self.review_button = QPushButton("0 to review")
         self.review_button.setToolTip("Select the next component that has an uncertain interpretation.")
         toolbar.addWidget(self.review_button)
-        root_layout.addLayout(toolbar)
+        return toolbar
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
+    def _build_canvas_panel(self) -> QFrame:
         # No margins around the canvas: a stroke can't start outside the widget.
         self.canvas = DrawingCanvas()
         canvas_frame = QFrame()
@@ -149,8 +172,9 @@ class MainWindow(QMainWindow):
         edit_row.addWidget(self.align_button)
         canvas_layout.addLayout(edit_row)
         canvas_layout.addWidget(self.canvas, 1)
+        return canvas_frame
 
-        middle_splitter = QSplitter(Qt.Orientation.Vertical)
+    def _build_preview_panel(self) -> QFrame:
         preview_frame = QFrame()
         preview_frame.setFrameShape(QFrame.Shape.StyledPanel)
         preview_layout = QVBoxLayout(preview_frame)
@@ -162,34 +186,19 @@ class MainWindow(QMainWindow):
         preview_scroll.setFrameShape(QFrame.Shape.NoFrame)
         preview_scroll.setWidget(self.preview)
         preview_layout.addWidget(preview_scroll, 1)
+        return preview_frame
 
+    def _build_code_panel(self) -> QFrame:
         code_frame = QFrame()
         code_frame.setFrameShape(QFrame.Shape.StyledPanel)
         code_layout = QVBoxLayout(code_frame)
         code_layout.setContentsMargins(8, 8, 8, 8)
         code_layout.addWidget(self._section_label("3 · Generated PySide6 code"))
-        self.code_editor = QPlainTextEdit()
-        self.code_editor.setReadOnly(True)
-        self.code_editor.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
-        self.code_editor.setFont(QFont("Consolas", 9))
-        self.code_editor.setStyleSheet("QPlainTextEdit { background:#151A23; color:#D8E1F0; border:0; selection-background-color:#284E8C; }")
+        self.code_editor = CodeView()
         code_layout.addWidget(self.code_editor, 1)
-        middle_splitter.addWidget(preview_frame)
-        middle_splitter.addWidget(code_frame)
-        middle_splitter.setSizes([440, 360])
+        return code_frame
 
-        self.properties = PropertiesPanel()
-        self.properties.setMinimumWidth(235)
-        splitter.addWidget(canvas_frame)
-        splitter.addWidget(middle_splitter)
-        splitter.addWidget(self.properties)
-        splitter.setStretchFactor(0, 3)
-        splitter.setStretchFactor(1, 4)
-        splitter.setStretchFactor(2, 2)
-        splitter.setSizes([470, 630, 290])
-        root_layout.addWidget(splitter, 1)
-        self.setCentralWidget(root)
-
+    def _connect_signals(self) -> None:
         self.interpret_button.clicked.connect(self.interpret_sketch)
         self.undo_button.clicked.connect(self.undo)
         self.redo_button.clicked.connect(self.redo)
@@ -775,35 +784,7 @@ class MainWindow(QMainWindow):
         self._update_code_editor()
 
     def _update_code_editor(self):
-        editor = self.code_editor
-        generated = generate_python(self.document)
-        if editor.toPlainText() == generated:
-            return
-
-        vertical_position = editor.verticalScrollBar().value()
-        horizontal_position = editor.horizontalScrollBar().value()
-        old_cursor = editor.textCursor()
-        cursor_position = old_cursor.position()
-        cursor_anchor = old_cursor.anchor()
-
-        editor.setPlainText(generated)
-
-        # Keep the caret/selection near the same source location after undo/redo.
-        restored_cursor = editor.textCursor()
-        restored_cursor.setPosition(min(cursor_anchor, len(generated)))
-        restored_cursor.setPosition(
-            min(cursor_position, len(generated)),
-            QTextCursor.MoveMode.KeepAnchor,
-        )
-        editor.setTextCursor(restored_cursor)
-
-        # Restore scrolling last because setting the cursor can auto-scroll the editor.
-        editor.verticalScrollBar().setValue(
-            min(vertical_position, editor.verticalScrollBar().maximum())
-        )
-        editor.horizontalScrollBar().setValue(
-            min(horizontal_position, editor.horizontalScrollBar().maximum())
-        )
+        self.code_editor.show_code(generate_python(self.document))
 
     def closeEvent(self, event):
         self._commit_typing()
