@@ -25,6 +25,7 @@ class DrawingCanvas(QWidget):
     element_selected = Signal(object)
     selection_toggled = Signal(object)
     element_geometry_changed = Signal(str, float, float, float, float)
+    selection_moved = Signal(float, float)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -142,7 +143,9 @@ class DrawingCanvas(QWidget):
             if modifiers & Qt.KeyboardModifier.ShiftModifier:
                 self.selection_toggled.emit(hit.element_id if hit else None)
                 return super().mousePressEvent(event)
-            self.element_selected.emit(hit.element_id if hit else None)
+            # Pressing on a selected component may start a drag of the whole selection.
+            if hit is None or hit.element_id not in self.selected_ids:
+                self.element_selected.emit(hit.element_id if hit else None)
             self._component_drag_id = None
             self._component_drag_mode = None
             self._component_drag_start = None
@@ -246,6 +249,7 @@ class DrawingCanvas(QWidget):
         if self.drawing_enabled:
             self._update_component_drag(release_point)
         element_id = self._component_drag_id
+        start_x, start_y = self._component_drag_bounds[:2]
         bounds = self._component_drag_current
         moved = self._component_dragged
         mode = self._component_drag_mode
@@ -255,11 +259,13 @@ class DrawingCanvas(QWidget):
         self._component_drag_bounds = None
         self._component_drag_current = None
         self._component_dragged = False
-        if moved and bounds:
+        if not moved:
+            self.element_selected.emit(element_id)
+        elif mode == "move":
+            self.selection_moved.emit(self._snap_value(bounds[0]) - start_x, self._snap_value(bounds[1]) - start_y)
+        else:
             x, y, width, height = bounds
-            if self.snap_enabled and mode == "move":
-                x, y = self._snap_value(x), self._snap_value(y)
-            elif self.snap_enabled:
+            if self.snap_enabled:
                 # Snap the dragged corner and leave the opposite one where it is.
                 right, bottom = x + width, y + height
                 if mode in ("resize-tl", "resize-bl"):
@@ -440,7 +446,12 @@ class DrawingCanvas(QWidget):
             x, y, width, height = self._component_drag_current
             painter.setPen(QPen(QColor("#2563EB"), 2, Qt.PenStyle.DashLine))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawRect(int(x), int(y), int(width), int(height))
+            if self._component_drag_mode == "move":
+                dx, dy = x - self._component_drag_bounds[0], y - self._component_drag_bounds[1]
+                for element in self.document.with_contents(self.selected_ids):
+                    painter.drawRect(int(element.x + dx), int(element.y + dy), int(element.width), int(element.height))
+            else:
+                painter.drawRect(int(x), int(y), int(width), int(height))
 
         # Selection outline, resize handles and the amber dot for components to review.
         for element in self.document.elements:
@@ -467,12 +478,14 @@ class DrawingCanvas(QWidget):
         painter.setFont(QFont("Segoe UI", 9))
         hints = {
             "freehand": "Freehand: draw anything · strokes also appear in the preview",
+            "select": "Drag to move, drag a corner to resize · Shift+click selects more",
             "panel": "Drag to place a box",
             "button": "Drag to place a button",
             "text_field": "Drag to place a text field",
+            "label": "Drag to place a label",
             "table": "Drag to place a table",
             "chart": "Drag to place a chart",
             "ellipse": "Drag to place an ellipse",
             "line": "Drag to place a horizontal or vertical line",
         }
-        painter.drawText(10, self.height() - 10, hints.get(self.active_tool, "Draw on the canvas"))
+        painter.drawText(10, self.height() - 10, hints[self.active_tool])
