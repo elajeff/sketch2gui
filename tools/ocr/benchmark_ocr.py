@@ -76,10 +76,6 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--samples", type=Path, default=ROOT / "benchmark" / "samples")
     parser.add_argument("--engines", default="paddle,trocr", help="Comma-separated: paddle,trocr")
-    parser.add_argument(
-        "--raw-paddle-input", action="store_true",
-        help="Disable the app's Paddle preprocessing (use when benchmarking externally prepared tight_pad/binary variants).",
-    )
     parser.add_argument("--output", type=Path, default=ROOT / "benchmark" / "results")
     args = parser.parse_args()
     engines = [x.strip().lower() for x in args.engines.split(",") if x.strip()]
@@ -100,10 +96,7 @@ def main() -> int:
         print(f"\nLoading {engine_name} (first use may download model files)...", flush=True)
         start_load = time.perf_counter()
         try:
-            backend = load_backend(
-                engine_name,
-                paddle_preprocess=not args.raw_paddle_input if engine_name == "paddle" else True,
-            )
+            backend = load_backend(engine_name)
         except Exception as exc:
             run_details["engines"][engine_name] = {"error": f"{type(exc).__name__}: {exc}"}
             print(f"Cannot load {engine_name}: {exc}", file=sys.stderr)

@@ -20,11 +20,11 @@ class OCRBackend(Protocol):
     def recognize(self, image: Image.Image) -> OCRResult: ...
 
 
-def load_backend(name: str, *, paddle_preprocess: bool = True) -> OCRBackend:
+def load_backend(name: str) -> OCRBackend:
     normalized = name.strip().lower()
     if normalized in ("paddle", "paddleocr"):
         from .paddle_backend import PaddleOCRBackend
-        return PaddleOCRBackend(preprocess=paddle_preprocess)
+        return PaddleOCRBackend()
     if normalized in ("trocr", "microsoft-trocr"):
         from .trocr_backend import TrOCRBackend
         return TrOCRBackend()
