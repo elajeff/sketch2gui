@@ -338,6 +338,65 @@ class DesignDocument:
         ]
         element.x, element.y, element.width, element.height = x, y, width, height
 
+    def edited_values(self, element: UIElement, field: str, value: Any) -> dict[str, Any]:
+        """Return the attributes a property edit changes, limited to what the component and canvas allow."""
+        if field in ("x", "y", "width", "height"):
+            requested = float(value)
+            if not math.isfinite(requested):
+                raise ValueError("Component geometry must be a finite number")
+            box = copy.copy(element)
+            self.keep_on_canvas(box)
+            low, high = {
+                "x": (0.0, self.width - box.width), "y": (0.0, self.height - box.height),
+                "width": (8.0, self.width - box.x), "height": (8.0, self.height - box.y),
+            }[field]
+            return {"x": box.x, "y": box.y, "width": box.width, "height": box.height, field: clamp(requested, low, high)}
+        if field in ("text", "placeholder"):
+            return {field: str(value)}
+        if field in ("checked", "confirmed"):
+            return {field: bool(value)}
+        if field == "chart_values" and element.element_type == "chart":
+            return {field: normalize_chart_values(value)}
+        if field in ("table_rows", "table_columns") and element.element_type == "table":
+            size = {"table_rows": element.table_rows, "table_columns": element.table_columns, field: value}
+            rows, columns, cells = resized_table(size["table_rows"], size["table_columns"], element.table_cells)
+            return {"table_rows": rows, "table_columns": columns, "table_cells": cells}
+        raise ValueError(f"Can't change {field} of a {element.element_type}")
+
+    def aligned_positions(
+        self, elements: list[UIElement], anchor: UIElement, mode: str,
+    ) -> list[tuple[UIElement, float, float]] | None:
+        """Return where the other elements go to line up with the anchor, or None if one would leave the canvas."""
+        positions = []
+        for element in elements:
+            if element is anchor:
+                continue
+            x, y = {
+                "left": (anchor.x, element.y),
+                "center_x": (anchor.x + (anchor.width - element.width) / 2, element.y),
+                "right": (anchor.x + anchor.width - element.width, element.y),
+                "top": (element.x, anchor.y),
+                "center_y": (element.x, anchor.y + (anchor.height - element.height) / 2),
+                "bottom": (element.x, anchor.y + anchor.height - element.height),
+            }[mode]
+            if not (0 <= x <= self.width - element.width and 0 <= y <= self.height - element.height):
+                return None
+            positions.append((element, x, y))
+        return positions
+
+    def duplicates(self, elements: list[UIElement]) -> list[UIElement]:
+        """Copy the elements, shifted as one block towards the side that has room."""
+        dx = 20 if max(e.x + e.width for e in elements) + 20 <= self.width else -20
+        dy = 20 if max(e.y + e.height for e in elements) + 20 <= self.height else -20
+        copies = copy.deepcopy(elements)
+        for element in copies:
+            element.element_id = new_id()
+            element.source_stroke_ids = []
+            element.x = max(0.0, element.x + dx)
+            element.y = max(0.0, element.y + dy)
+            element.confirm()
+        return copies
+
     def element(self, element_id: str | None) -> UIElement | None:
         return next((element for element in self.elements if element.element_id == element_id), None)
 
