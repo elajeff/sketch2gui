@@ -298,9 +298,11 @@ def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list
             horizontal_gap = max(0.0, max(gx1, x1) - min(gx2, x2))
             center_delta = abs(group_center_y - stroke_center_y)
 
+            # The dot of an i can sit slightly above the rest of the word.
+            slack = group_height * 0.15
             same_line = (
                 (center_delta <= max(14.0, line_height * 0.9)
-                 or gy1 <= stroke_center_y <= gy2 or y1 <= group_center_y <= y2)
+                 or gy1 - slack <= stroke_center_y <= gy2 + slack or y1 <= group_center_y <= y2)
                 and vertical_gap <= max(6.0, line_height * 0.35)
                 and horizontal_gap <= max(30.0, line_height * 3.0)
             )
@@ -319,6 +321,15 @@ def _cluster_text_strokes(strokes: list[Stroke], excluded_ids: set[str]) -> list
             groups[matched].append(stroke)
             b = group_bounds[matched]
             b[0], b[1], b[2], b[3] = min(b[0], x1), min(b[1], y1), max(b[2], x2), max(b[3], y2)
+            # The arms of an E can start their own groups before the stem connects them.
+            for i in range(len(groups) - 1, -1, -1):
+                gx1, gy1, gx2, gy2 = group_bounds[i]
+                if i != matched and b[0] <= (gx1 + gx2) / 2 <= b[2] and b[1] <= (gy1 + gy2) / 2 <= b[3]:
+                    b[0], b[1], b[2], b[3] = min(b[0], gx1), min(b[1], gy1), max(b[2], gx2), max(b[3], gy2)
+                    groups[matched].extend(groups[i])
+                    groups[i] = []
+            group_bounds = [bounds for bounds, group in zip(group_bounds, groups) if group]
+            groups = [group for group in groups if group]
 
     # A single stroke is more likely a line than a word.
     return [group for group in groups if len(group) >= 2]

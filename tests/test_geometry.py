@@ -227,6 +227,14 @@ class GeometryTests(unittest.TestCase):
         )
         self.assertEqual([len(element.source_stroke_ids) for element in elements], [len(word)])
 
+    def test_arms_drawn_past_the_stem_stay_in_the_word(self):
+        letter_e = [line(60, 50, 76, 50), line(60, 90, 76, 90), line(62, 50, 62, 90), line(64, 70, 74, 70)]
+        word = [*letter_e, Stroke([(84, 60), (100, 60), (84, 90), (100, 90)])]
+        elements = recognize_sketch(
+            DesignDocument(strokes=word), ocr=lambda image: SimpleNamespace(text="EZ", confidence=0.95),
+        )
+        self.assertEqual([len(element.source_stroke_ids) for element in elements], [len(word)])
+
     def test_empty_ocr_text_does_not_create_a_label(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),
