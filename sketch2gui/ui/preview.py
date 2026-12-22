@@ -193,6 +193,7 @@ class PreviewSurface(QWidget):
             widget.setStyleSheet("QLineEdit { border:1px solid #B8C1CF; border-radius:5px; padding:4px 8px; background:white; color:#172033; }")
         elif t == "label":
             widget = QLabel(self)
+            widget.setTextFormat(Qt.TextFormat.PlainText)
             widget.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
             widget.setStyleSheet("color:#172033; background:transparent;")
         elif t == "checkbox":
@@ -236,11 +237,11 @@ class PreviewSurface(QWidget):
             widget.setPlaceholderText(element.placeholder or DEFAULT_PLACEHOLDER[element.element_type])
             widget.setEchoMode(QLineEdit.EchoMode.Password if element.is_password else QLineEdit.EchoMode.Normal)
         elif isinstance(widget, QPushButton):
-            widget.setText(element.text or "Button")
+            widget.setText((element.text or "Button").replace("&", "&&"))
         elif isinstance(widget, QLabel):
             widget.setText(element.text or "Label")
         elif isinstance(widget, (QCheckBox, QRadioButton)):
-            widget.setText(element.text or "Option")
+            widget.setText((element.text or "Option").replace("&", "&&"))
 
     def _preview_transform(self) -> tuple[float, int, int, int, int]:
         """Return the shared scale, centered offset and rendered canvas size."""
