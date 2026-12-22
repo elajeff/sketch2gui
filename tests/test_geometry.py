@@ -154,6 +154,23 @@ class GeometryTests(unittest.TestCase):
         )
         self.assertEqual(sorted(element.element_type for element in elements), ["label", "panel"])
 
+    def test_writing_over_the_outline_belongs_to_the_box(self):
+        word = [line(58, 60, 58, 90), line(52, 75, 90, 75), line(100, 60, 100, 108)]
+        elements = recognize_sketch(
+            DesignDocument(strokes=[rectangle(55, 50, 180, 100), *word]),
+            ocr=lambda image: SimpleNamespace(text="Hi", confidence=0.95),
+        )
+        self.assertEqual([(e.element_type, e.text) for e in elements], [("button", "Hi")])
+        self.assertEqual(len(elements[0].source_stroke_ids), 4)
+
+    def test_checkbox_size_follows_its_label(self):
+        word = [Stroke([(x, 50), (x + 35, 50), (x, 110), (x + 35, 110)]) for x in (160, 210)]
+        elements = recognize_sketch(
+            DesignDocument(strokes=[rectangle(68, 55, 130, 100), *word]),
+            ocr=lambda image: SimpleNamespace(text="Remember", confidence=0.95),
+        )
+        self.assertEqual([(e.element_type, e.checked) for e in elements], [("checkbox", False)])
+
     def test_ocr_keyword_suggests_search_field(self):
         outer = rectangle(20, 20, 320, 80)
         label_strokes = [Stroke([(45, 41), (49, 46), (53, 42), (57, 47), (62, 41)])]
