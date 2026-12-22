@@ -113,7 +113,7 @@ class PreviewSurface(QWidget):
         self._editing_original = ""
         self._stroke_layer = _StrokePreviewLayer(self)
         self.overlay = PreviewOverlay(self)
-        self.setStyleSheet("background: white;")
+        self.setStyleSheet("background: white; color: #172033;")
         self.setMinimumSize(320, 240)
 
     def set_design(self, document: DesignDocument, selected_id: str | None) -> None:
@@ -181,6 +181,8 @@ class PreviewSurface(QWidget):
             widget.setStyleSheet("color:#172033; background:transparent;")
         elif t == "checkbox":
             widget = QCheckBox(self)
+            # Fusion draws a near-white box outline in dark mode, which is lost on the white page.
+            widget.setStyleSheet("QCheckBox::indicator { width:13px; height:13px; border:1px solid #8A94A6; }")
         elif t == "dropdown":
             widget = QComboBox(self)
             widget.addItems(DEFAULT_DROPDOWN_OPTIONS)

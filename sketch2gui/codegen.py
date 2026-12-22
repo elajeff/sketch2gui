@@ -31,16 +31,14 @@ def generate_python(document: DesignDocument) -> str:
     has_strokes = bool(visible_strokes)
     has_chart = "chart" in element_types
     has_ellipse = "ellipse" in element_types
-    needs_qt = has_strokes or has_chart or has_ellipse
 
     imports = ["import sys"]
-    if needs_qt:
-        core_names = (["QPointF"] if has_strokes else []) + ["Qt"]
-        imports.append(f"from PySide6.QtCore import {', '.join(core_names)}")
+    core_names = (["QPointF"] if has_strokes else []) + ["Qt"]
+    imports.append(f"from PySide6.QtCore import {', '.join(core_names)}")
     gui_names = ["QColor", "QPainter"]
     if has_strokes:
         gui_names.extend(("QPainterPath", "QPen"))
-    elif needs_qt:
+    elif has_chart or has_ellipse:
         gui_names.append("QPen")
     imports.append(f"from PySide6.QtGui import {', '.join(gui_names)}")
 
@@ -176,6 +174,7 @@ def generate_python(document: DesignDocument) -> str:
         "",
         "if __name__ == '__main__':",
         "    app = QApplication(sys.argv)",
+        "    app.styleHints().setColorScheme(Qt.ColorScheme.Light)",
         "    window = GeneratedWindow()",
         "    window.show()",
         "    sys.exit(app.exec())",
