@@ -79,12 +79,7 @@ class Stroke:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Stroke:
-        if not isinstance(data, dict):
-            raise ValueError("Each project stroke must be a JSON object")
-        points = data.get("points", [])
-        if not isinstance(points, list):
-            raise ValueError("Invalid stroke points")
-        return cls(points, str(data.get("id") or new_id("stroke")), data.get("width", 3.0))
+        return cls(data.get("points", []), str(data.get("id") or new_id("stroke")), data.get("width", 3.0))
 
 
 @dataclass
@@ -203,8 +198,6 @@ class UIElement:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> UIElement:
-        if not isinstance(data, dict):
-            raise ValueError("Each project element must be a JSON object")
         bounds = data.get("bounds") or data
         if not isinstance(bounds, dict):
             raise ValueError("Project element bounds must be a JSON object")
@@ -272,8 +265,6 @@ def resized_table(rows: int, columns: int, cells: list[list[str]]) -> tuple[int,
 def overlap_ratio(a: UIElement, b: UIElement) -> float:
     """Share of the smaller element's area that the two elements have in common."""
     smaller_area = min(a.width * a.height, b.width * b.height)
-    if smaller_area <= 0:
-        return 0.0
     intersection = (
         max(0.0, min(a.x + a.width, b.x + b.width) - max(a.x, b.x))
         * max(0.0, min(a.y + a.height, b.y + b.height) - max(a.y, b.y))
@@ -297,8 +288,7 @@ def preserve_manual_edits(previous: list[UIElement], detected: list[UIElement]) 
         smaller_area = min(manual.width * manual.height, candidate.width * candidate.height)
         larger_area = max(manual.width * manual.height, candidate.width * candidate.height)
         return (
-            larger_area > 0
-            and smaller_area / larger_area >= 0.50
+            smaller_area / larger_area >= 0.50
             and overlap_ratio(candidate, manual) >= 0.72
         )
 

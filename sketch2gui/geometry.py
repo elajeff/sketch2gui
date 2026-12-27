@@ -21,7 +21,7 @@ class Side(NamedTuple):
 
     @property
     def length(self) -> float:
-        return _distance(self.start, self.end)
+        return math.dist(self.start, self.end)
 
 
 # Shorter straight parts belong to letters.
@@ -54,14 +54,8 @@ def _normalize_ocr_confidence(value: Any) -> float | None:
     return min(1.0, max(0.0, score))
 
 
-def _distance(a: tuple[float, float], b: tuple[float, float]) -> float:
-    return math.hypot(a[0] - b[0], a[1] - b[1])
-
-
 def stroke_bounds(stroke: Stroke) -> tuple[float, float, float, float]:
-    xs = [p[0] for p in stroke.points]
-    ys = [p[1] for p in stroke.points]
-    return min(xs), min(ys), max(xs), max(ys)
+    return ink_bounds([stroke])
 
 
 def _is_closed(stroke: Stroke) -> bool:
@@ -69,14 +63,12 @@ def _is_closed(stroke: Stroke) -> bool:
         return False
     x1, y1, x2, y2 = stroke_bounds(stroke)
     diagonal = math.hypot(x2 - x1, y2 - y1)
-    return diagonal >= 12 and _distance(stroke.points[0], stroke.points[-1]) <= diagonal * 0.25
+    return diagonal >= 12 and math.dist(stroke.points[0], stroke.points[-1]) <= diagonal * 0.25
 
 
 def _line_straightness(stroke: Stroke) -> float:
-    if len(stroke.points) < 2:
-        return 0.0
-    direct = _distance(stroke.points[0], stroke.points[-1])
-    travel = sum(_distance(a, b) for a, b in zip(stroke.points, stroke.points[1:]))
+    direct = math.dist(stroke.points[0], stroke.points[-1])
+    travel = sum(math.dist(a, b) for a, b in zip(stroke.points, stroke.points[1:]))
     return direct / max(travel, 1e-6)
 
 
@@ -96,8 +88,6 @@ def classify_stroke(stroke: Stroke) -> tuple[str, float] | None:
         return None
     x1, y1, x2, y2 = stroke_bounds(stroke)
     width, height = x2 - x1, y2 - y1
-    if width < 3 and height < 3:
-        return None
     if _is_closed(stroke):
         if width < 14 or height < 14:
             return None
@@ -196,21 +186,13 @@ def _table_lines(positions: list[float], size: float) -> list[float]:
     return positions[:1] + [b for a, b in zip(positions, positions[1:]) if b - a > max(6.0, size * 0.035)]
 
 
-def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, float]):
-    """Render the writing inside a box for line OCR, or None for the rules of a table."""
-    # Table rules are not text; don't send them to OCR.
-    if sum(_horizontal_rule(s, bounds) for s in strokes) >= 2:
-        return None
-    return _render_strokes(strokes)
-
-
 def _smooth(stroke: Stroke, radius: float) -> Stroke:
     """Average the stroke over a short distance, because a mouse draws in small steps that OCR misreads."""
     step = radius / 5
     points = [stroke.points[0]]
     travelled = 0.0
     for start, end in zip(stroke.points, stroke.points[1:]):
-        length = _distance(start, end)
+        length = math.dist(start, end)
         while len(points) * step <= travelled + length:
             share = (len(points) * step - travelled) / length
             points.append((start[0] + (end[0] - start[0]) * share, start[1] + (end[1] - start[1]) * share))
@@ -227,10 +209,7 @@ def _smooth(stroke: Stroke, radius: float) -> Stroke:
 
 def _render_strokes(strokes: list[Stroke]):
     """Render a group of freehand strokes as a padded image for line OCR."""
-    bounds = ink_bounds(strokes)
-    if bounds is None:
-        return None
-    left, top, right, bottom = bounds
+    left, top, right, bottom = ink_bounds(strokes)
     if max(right - left, bottom - top) < 5:
         return None
     pad = 10
@@ -349,7 +328,7 @@ def _find_sides(strokes: list[Stroke]) -> tuple[list[Side], list[Side]]:
                 start = runs.pop()[1]
             runs.append((across, start, end))
         for across, start, end in runs:
-            if across is not None and _distance(start, end) >= MIN_SIDE:
+            if across is not None and math.dist(start, end) >= MIN_SIDE:
                 axis = 0 if across else 1
                 first, last = sorted((start, end), key=lambda point: point[axis])
                 (horizontal if across else vertical).append(Side(frozenset([stroke.stroke_id]), first, last))
@@ -358,7 +337,7 @@ def _find_sides(strokes: list[Stroke]) -> tuple[list[Side], list[Side]]:
         sides.extend([
             Side(a.stroke_ids | b.stroke_ids, a.start, b.end) for a in sides for b in sides
             if a.start[axis] < b.start[axis] and a.end[axis] < b.end[axis]
-            and _distance(a.end, b.start) <= min(a.length, b.length) * 0.2
+            and math.dist(a.end, b.start) <= min(a.length, b.length) * 0.2
         ])
     return horizontal, vertical
 
@@ -366,7 +345,7 @@ def _find_sides(strokes: list[Stroke]) -> tuple[list[Side], list[Side]]:
 def _find_boxes(strokes: list[Stroke]) -> list[tuple[list[str], float, tuple[float, float, float, float]]]:
     """Find four sides whose corners roughly meet, as (stroke ids, confidence, bounds)."""
     horizontal, vertical = _find_sides(strokes)
-    lengths = {s.stroke_id: sum(_distance(a, b) for a, b in zip(s.points, s.points[1:])) for s in strokes}
+    lengths = {s.stroke_id: sum(math.dist(a, b) for a, b in zip(s.points, s.points[1:])) for s in strokes}
     candidates = []
     for top in horizontal:
         for left in vertical:
@@ -427,8 +406,7 @@ def _run_ocr(ocr: OCRCallable, image) -> tuple[str, float | None] | None:
     result = ocr(image)
     if result is None:
         return None
-    text = str(getattr(result, "text", "") or "").strip()
-    return text, _normalize_ocr_confidence(getattr(result, "confidence", None))
+    return result.text.strip(), _normalize_ocr_confidence(result.confidence)
 
 
 def _read_cells(writing: list[Stroke], rows: list[float], columns: list[float],
@@ -480,7 +458,7 @@ def _classify_rectangle(bounds, has_nested: bool, contained: list[Stroke], rules
     # Writing on a button fills or centers in it. A hint starts at the left edge of a longer field.
     left, _, right, _ = ink_bounds(contained)
     looks_like_field = ratio >= 3.4 and left - x1 < width * 0.15 and x2 - right > width / 2
-    crop = _interior_image(contained, bounds) if ocr else None
+    crop = _render_strokes(contained) if ocr else None
     read = _run_ocr(ocr, crop) if crop is not None else None
     if read is None:
         if looks_like_field:
@@ -516,10 +494,9 @@ def _ocr_labels(
         if not read or not read[0]:
             continue
         text, ocr_confidence = read
-        points = [p for s in group for p in s.points]
-        xs, ys = [p[0] for p in points], [p[1] for p in points]
+        left, top, right, bottom = ink_bounds(group)
         labels.append(UIElement(
-            "label", min(xs), min(ys), max(24, max(xs)-min(xs)), max(18, max(ys)-min(ys)),
+            "label", left, top, max(24, right - left), max(18, bottom - top),
             text=text, confidence=_limit_confidence_with_ocr(0.84, ocr_confidence), alternatives=[], confirmed=False,
             source_stroke_ids=[s.stroke_id for s in group],
             ocr_confidence=ocr_confidence,
@@ -662,7 +639,6 @@ def recognize_sketch(
         elements = _join_checkboxes(elements, filled_ids)
 
     elements.extend(_loose_shapes(shape_strokes, used_strokes))
-    # Strokes that no element uses stay in the document as ink.
     # Minimum sizes can push a shape drawn at the edge past it.
     for element in elements:
         document.keep_on_canvas(element)
