@@ -302,6 +302,8 @@ def preserve_manual_edits(previous: list[UIElement], detected: list[UIElement]) 
     candidates = [
         candidate for candidate in detected
         if not any(overlaps_manual(candidate, manual) for manual in manual_elements)
+        # Without OCR a checkbox comes back as its square and the lines of its word.
+        and not any(set(candidate.source_stroke_ids) < stroke_ids for stroke_ids in saved)
     ]
     result: list[UIElement] = []
     matched: set[frozenset[str]] = set()

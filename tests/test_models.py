@@ -132,13 +132,20 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(result[0].text, "Save")
         self.assertEqual(result[0].source_stroke_ids, ["box", "word", "extra"])
 
-    def test_unrelated_subset_does_not_consume_manual_correction(self):
+    def test_parts_of_a_confirmed_component_are_not_added_again(self):
+        checkbox = UIElement("checkbox", 10, 20, 150, 30, text="Agree", confirmed=True,
+                             source_stroke_ids=["square", "letter-a", "letter-b"])
+        parts = [UIElement("panel", 10, 20, 30, 30, source_stroke_ids=["square"]),
+                 UIElement("line", 160, 20, 8, 30, source_stroke_ids=["letter-b"])]
+        self.assertEqual(preserve_manual_edits([checkbox], parts), [checkbox])
+
+    def test_subset_does_not_consume_manual_correction(self):
         corrected = UIElement(
             "button", 10, 20, 170, 40, text="Save",
             confirmed=True, source_stroke_ids=["box", "word"],
         )
-        unrelated = UIElement(
-            "line", 300, 50, 100, 8,
+        part = UIElement(
+            "line", 10, 20, 170, 8,
             source_stroke_ids=["box"],
         )
         updated = UIElement(
@@ -146,12 +153,11 @@ class ModelTests(unittest.TestCase):
             source_stroke_ids=["box", "word", "extra"],
         )
 
-        result = preserve_manual_edits([corrected], [unrelated, updated])
+        result = preserve_manual_edits([corrected], [part, updated])
 
-        self.assertEqual(len(result), 2)
-        self.assertEqual(result[0].element_id, unrelated.element_id)
-        self.assertEqual(result[1].element_id, corrected.element_id)
-        self.assertEqual(result[1].source_stroke_ids, ["box", "word", "extra"])
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0].element_id, corrected.element_id)
+        self.assertEqual(result[0].source_stroke_ids, ["box", "word", "extra"])
 
     def test_manual_correction_survives_when_recognition_misses_its_strokes(self):
         corrected = UIElement(
