@@ -217,6 +217,20 @@ class ModelTests(unittest.TestCase):
         self.assertEqual(result[0].element_type, "table")
         self.assertFalse(result[0].confirmed)
 
+    def test_null_text_in_a_project_loads_as_empty(self):
+        document = DesignDocument.from_dict({"name": None, "elements": [
+            {"type": "dropdown", "text": None, "placeholder": None, "options": [None, "Small"]},
+            {"type": "table", "table_rows": 1, "table_columns": 2, "table_cells": [[None, 0]]},
+        ]})
+        dropdown, table = document.elements
+        self.assertEqual(document.name, "Untitled sketch")
+        self.assertEqual((dropdown.text, dropdown.placeholder, dropdown.options), ("", "", ["Small"]))
+        self.assertEqual(table.table_cells, [["", "0"]])
+
+    def test_strokes_without_points_are_left_out_of_a_loaded_project(self):
+        document = DesignDocument.from_dict({"strokes": [{"points": []}, {"points": [[1, 1], [5, 5]]}]})
+        self.assertEqual([stroke.points for stroke in document.strokes], [((1, 1), (5, 5))])
+
     def test_malformed_numeric_project_fields_get_clear_errors(self):
         with self.assertRaisesRegex(ValueError, "Chart values must be finite numbers"):
             UIElement.from_dict({"type": "chart", "chart_values": ["not-a-number"]})
