@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QThreadPool, QTimer
@@ -597,12 +598,12 @@ class MainWindow(QMainWindow):
                 "Your previous components and original sketch have been kept.",
             )
             return
-        self._undo_stack.append(before)
-        self._undo_stack = self._undo_stack[-self._history_limit:]
-        self._redo_stack.clear()
-        self.document.elements = merged_elements
-        self.selected_id = None
-        self.selected_ids.clear()
+        # Every detection gets a new id, so compare the rest.
+        if [replace(e, element_id="") for e in merged_elements] != [replace(e, element_id="") for e in before.elements]:
+            self._snapshot()
+            self.document.elements = merged_elements
+            self.selected_id = None
+            self.selected_ids.clear()
         self._refresh_all()
         count = sum(element.needs_review for element in self.document.elements)
         self.statusBar().showMessage(

@@ -1234,6 +1234,19 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertTrue(self.window.document.elements[0].needs_review)
         self.assertEqual(self.window.review_button.text(), "1 to review")
 
+    def test_interpreting_again_without_changes_keeps_redo(self):
+        self.window.document.strokes = [rectangle(100, 100, 240, 150)]
+        self.show_elements(*recognize_sketch(self.window.document))
+        self.window.add_created_element(UIElement("button", 500, 400, 100, 40, text="Send"))
+        self.window.undo()
+        self.window._pending_before = self.window.document.snapshot()
+
+        self.window._interpret_finished(recognize_sketch(self.window.document), None, False)
+
+        self.assertEqual(self.window._undo_stack, [])
+        self.window.redo()
+        self.assertEqual(len(self.window.document.elements), 2)
+
     def test_interpreting_after_a_move_keeps_one_component(self):
         self.window.document.strokes = [rectangle(100, 100, 240, 150)]
         self.show_elements(*recognize_sketch(self.window.document))
