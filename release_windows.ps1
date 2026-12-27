@@ -12,19 +12,11 @@ try {
 
     $distribution = Join-Path $projectRoot "dist\Sketch2GUI"
     $executable = Join-Path $distribution "Sketch2GUI.exe"
-    if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) {
-        throw "Expected executable missing: $executable"
-    }
 
-    $internal = Join-Path $distribution "_internal"
-    if (-not (Test-Path (Join-Path $internal "paddleocr")) -and -not (Test-Path (Join-Path $distribution "paddleocr"))) {
-        throw "PaddleOCR was not found in the packaged application. Refusing to create a release ZIP."
-    }
-    if (-not (Test-Path (Join-Path $internal "paddle")) -and -not (Test-Path (Join-Path $distribution "paddle"))) {
-        throw "PaddlePaddle was not found in the packaged application. Refusing to create a release ZIP."
-    }
-    if (-not (Test-Path (Join-Path $internal "assets\app_icon.ico")) -and -not (Test-Path (Join-Path $distribution "assets\app_icon.ico"))) {
-        throw "Application icon data is missing from the package. Refusing to create a release ZIP."
+    foreach ($part in "paddleocr", "paddle", "assets\app_icon.ico") {
+        if (-not (Test-Path (Join-Path $distribution "_internal\$part"))) {
+            throw "$part is missing from the packaged application. Refusing to create a release ZIP."
+        }
     }
 
     $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"

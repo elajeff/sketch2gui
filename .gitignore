@@ -6,20 +6,14 @@ __pycache__/
 benchmark/results*/
 build/
 dist/
-build_*/
-dist_*/
-Sketch2GUI.spec
 benchmark/samples/*.png
 benchmark/samples/*.jpg
 benchmark/samples/*.jpeg
 benchmark/samples/*.txt
 *.tmp
 .DS_Store
-# Local OCR sample sets and preprocessing outputs
+# Local OCR sample sets
 benchmark/line_samples/
-benchmark/preprocessed/
-benchmark/preprocessed*/
-.venv-paddle/
 .env
 .env.*
 !.env.example

@@ -89,7 +89,6 @@ if defined PREVIOUS_DIST (
     if errorlevel 1 echo WARNING: Previous distribution remains at "%PREVIOUS_DIST%".
   )
 )
-goto :failed
 
 :failed
 echo.
