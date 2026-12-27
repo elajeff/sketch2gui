@@ -837,6 +837,15 @@ class MainWindowEditingTests(unittest.TestCase):
 
         self.assertNotEqual(self.window.canvas.grab().toImage(), showing_placeholder)
 
+    def test_canvas_shows_the_default_label_of_a_checkbox_without_text(self):
+        for element_type in ("checkbox", "radio_button"):
+            with self.subTest(element_type):
+                element = UIElement(element_type, 20, 30, 180, 40)
+                self.show_elements(element)
+                without_text = self.window.canvas.grab().toImage()
+                element.text = "Option"
+                self.assertEqual(self.window.canvas.grab().toImage(), without_text)
+
     def test_chart_values_edit_drives_preview_and_generated_code(self):
         chart = UIElement("chart", 30, 40, 300, 180)
         self.show_elements(chart)
