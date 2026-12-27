@@ -74,8 +74,8 @@ if errorlevel 1 goto :restore_previous
 if not exist "%ROOT%\dist\Sketch2GUI\Sketch2GUI.exe" goto :restore_previous
 
 echo [5/5] Windows build completed.
-echo App: %ROOT%\dist\Sketch2GUI\Sketch2GUI.exe
-if defined PREVIOUS_DIST echo The previous build is still in %PREVIOUS_DIST%. Delete it if you don't need the files in it.
+echo App: "%ROOT%\dist\Sketch2GUI\Sketch2GUI.exe"
+if defined PREVIOUS_DIST echo The previous build is still in "%PREVIOUS_DIST%". Delete it if you don't need the files in it.
 echo OCR runtime libraries are packaged. English model weights are downloaded on first OCR use.
 echo Run the packaged EXE once and test OCR on the target machine before distributing it.
 exit /b 0
