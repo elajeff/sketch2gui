@@ -321,11 +321,13 @@ class PreviewSurface(QWidget):
             element_id = watched.property("element_id")
             if element_id:
                 if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                    # Leave the field or table, so that Delete removes the selected components.
+                    self.setFocus(Qt.FocusReason.MouseFocusReason)
                     self.selection_toggled.emit(str(element_id))
-                else:
-                    if self._editing_widget is not None and self._editing_widget is not watched:
-                        self._finish_inline_edit(self._editing_widget)
-                    self.element_selected.emit(str(element_id))
+                    return True
+                if self._editing_widget is not None and self._editing_widget is not watched:
+                    self._finish_inline_edit(self._editing_widget)
+                self.element_selected.emit(str(element_id))
                 if isinstance(watched, QLineEdit):
                     if self._editing_widget is not watched:
                         self._editing_widget = watched

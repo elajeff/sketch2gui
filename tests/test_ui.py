@@ -141,6 +141,23 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(self.window.selected_id, button.element_id)
         self.assertEqual(activations, [])
 
+    def test_delete_after_shift_click_in_the_preview_removes_the_selection(self):
+        for kind in ("text_field", "table"):
+            with self.subTest(kind=kind):
+                self.show_elements(UIElement("text_field", 20, 20, 300, 40, text="First"),
+                                   UIElement(kind, 20, 100, 300, 200))
+                self.window.show()
+                self.window.activateWindow()
+                self.app.processEvents()
+                first, second = self.window.preview._widgets
+                second = second.viewport() if kind == "table" else second
+                QTest.mouseClick(first, Qt.MouseButton.LeftButton, pos=QPoint(10, 10))
+                QTest.mouseClick(second, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier, QPoint(10, 10))
+
+                QTest.keyClick(self.app.focusWidget(), Qt.Key.Key_Delete)
+
+                self.assertEqual(self.window.document.elements, [])
+
     def test_review_button_cycles_through_uncertain_components(self):
         second = UIElement("button", 240, 30, 130, 42, confidence=0.4)
         self.window.document.elements.append(second)
