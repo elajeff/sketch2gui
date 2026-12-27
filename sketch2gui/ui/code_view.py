@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from PySide6.QtGui import QFont, QTextCursor
+from PySide6.QtCore import QEvent
+from PySide6.QtGui import QFont, QKeySequence, QTextCursor
 from PySide6.QtWidgets import QPlainTextEdit
 
 
@@ -13,6 +14,13 @@ class CodeView(QPlainTextEdit):
         self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.setFont(QFont("Consolas", 9))
         self.setStyleSheet("QPlainTextEdit { background:#151A23; color:#D8E1F0; border:0; selection-background-color:#284E8C; }")
+
+    def event(self, event: QEvent) -> bool:
+        # Claim Delete before the window shortcut removes the selected component.
+        if event.type() == QEvent.Type.ShortcutOverride and event.matches(QKeySequence.StandardKey.Delete):
+            event.accept()
+            return True
+        return super().event(event)
 
     def show_code(self, code: str) -> None:
         if self.toPlainText() == code:
