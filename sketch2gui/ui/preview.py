@@ -25,9 +25,7 @@ from .painting import paint_chart, paint_tick
 
 class _ChartPreviewWidget(QWidget):
     """Simple line chart driven by the values configured in Properties."""
-    def __init__(self, values: list[float], parent=None):
-        super().__init__(parent)
-        self.values = list(values)
+    values: list[float] = []
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -181,10 +179,10 @@ class PreviewSurface(QWidget):
         self._stroke_layer.update()
         self.update()
 
-    def update_text(self, element: UIElement) -> None:
+    def update_element(self, element: UIElement) -> None:
         for widget in self._widgets:
             if widget.property("element_id") == element.element_id:
-                self._set_widget_text(widget, element)
+                self._fill_widget(widget, element)
                 break
 
     def set_selected_many(self, element_ids, primary: str | None = None) -> None:
@@ -207,22 +205,14 @@ class PreviewSurface(QWidget):
             widget.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
         elif t == "checkbox":
             widget = _CheckBoxPreview(self)
-            widget.setChecked(element.checked)
         elif t == "dropdown":
             widget = QComboBox(self)
         elif t == "table":
-            widget = QTableWidget(element.table_rows, element.table_columns, self)
+            widget = QTableWidget(self)
             widget.setItemDelegate(_TableCellDelegate(widget))
-            widget.setHorizontalHeaderLabels([f"Column {index + 1}" for index in range(element.table_columns)])
-            widget.setVerticalHeaderLabels([str(index + 1) for index in range(element.table_rows)])
-            widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-            widget.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-            for row in range(element.table_rows):
-                for column in range(element.table_columns):
-                    widget.setItem(row, column, QTableWidgetItem(element.table_cells[row][column]))
             widget.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked | QAbstractItemView.EditTrigger.EditKeyPressed | QAbstractItemView.EditTrigger.AnyKeyPressed)
         elif t == "chart":
-            widget = _ChartPreviewWidget(element.chart_values, self)
+            widget = _ChartPreviewWidget(self)
         elif t == "ellipse":
             widget = _EllipsePreviewWidget(self)
         elif t == "panel":
@@ -234,11 +224,11 @@ class PreviewSurface(QWidget):
             widget = QFrame(self)
         if t in WIDGET_STYLES:
             widget.setStyleSheet(WIDGET_STYLES[t])
-        self._set_widget_text(widget, element)
+        self._fill_widget(widget, element)
         return widget
 
     @staticmethod
-    def _set_widget_text(widget: QWidget, element: UIElement) -> None:
+    def _fill_widget(widget: QWidget, element: UIElement) -> None:
         if isinstance(widget, QLineEdit):
             widget.setText(element.text)
             widget.setPlaceholderText(element.placeholder or DEFAULT_PLACEHOLDER[element.element_type])
@@ -252,6 +242,23 @@ class PreviewSurface(QWidget):
             widget.setText(element.text or "Label")
         elif isinstance(widget, (QCheckBox, QRadioButton)):
             widget.setText((element.text or "Option").replace("&", "&&"))
+            if isinstance(widget, QCheckBox):
+                widget.setChecked(element.checked)
+        elif isinstance(widget, QTableWidget):
+            with QSignalBlocker(widget):
+                widget.setRowCount(element.table_rows)
+                widget.setColumnCount(element.table_columns)
+                widget.setHorizontalHeaderLabels([f"Column {index + 1}" for index in range(element.table_columns)])
+                widget.setVerticalHeaderLabels([str(index + 1) for index in range(element.table_rows)])
+                # Qt only stretches the remaining sections after a removal when the mode is set again.
+                widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+                widget.verticalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+                for row in range(element.table_rows):
+                    for column in range(element.table_columns):
+                        widget.setItem(row, column, QTableWidgetItem(element.table_cells[row][column]))
+        elif isinstance(widget, _ChartPreviewWidget):
+            widget.values = element.chart_values
+            widget.update()
 
     def _preview_transform(self) -> tuple[float, int, int, int, int]:
         """Return the shared scale, centered offset and rendered canvas size."""
