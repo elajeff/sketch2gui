@@ -206,6 +206,9 @@ def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, fl
 
 def _smooth(stroke: Stroke, radius: float) -> Stroke:
     """Average the stroke over a short distance, because a mouse draws in small steps that OCR misreads."""
+    if radius == 0:
+        # Level ink: there is nothing to average, and a step of 0 never finishes.
+        return stroke
     step = radius / 5
     points = [stroke.points[0]]
     travelled = 0.0
