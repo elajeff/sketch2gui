@@ -49,6 +49,16 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.document.elements = list(elements)
         self.window._refresh_all()
 
+    def show_window(self):
+        self.window.resize(1280, 800)
+        self.window.show()
+        self.app.processEvents()
+
+    def at(self, x, y):
+        """Where a point on the page is on the canvas widget."""
+        scale, offset_x, offset_y = self.window.canvas._canvas_transform()
+        return QPoint(round(offset_x + x * scale), round(offset_y + y * scale))
+
     def test_dropdown_shows_its_word_and_the_choices_typed_in_properties(self):
         dropdown = UIElement("button", 20, 30, 180, 40, text="Size")
         self.show_elements(dropdown)
@@ -102,9 +112,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.app.setPalette(dark)
         self.addCleanup(self.app.setPalette, light)
         self.show_elements(UIElement("checkbox", 20, 30, 300, 60, text="Remember me"))
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
 
         image = self.window.preview._widgets[0].grab().toImage()
         # Skip the tick box on the left and look only at the text.
@@ -129,9 +137,7 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_preview_click_selects_component_without_activating_it(self):
         button = UIElement("button", 20, 30, 180, 45, text="Run")
         self.show_elements(button)
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         preview_button = self.window.preview._widgets[0]
         activations = []
         preview_button.clicked.connect(lambda: activations.append(True))
@@ -491,14 +497,11 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_freehand_release_without_intermediate_mouse_move_updates_generated_code(self):
         self.show_elements()
         code_before = self.window.code_editor.toPlainText()
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
 
-        scale, ox, oy = self.window.canvas._canvas_transform()
         # Deliberately send press/release only, without a mouse-move event.
-        QTest.mousePress(self.window.canvas, Qt.MouseButton.LeftButton, pos=QPoint(round(45 * scale + ox), round(45 * scale + oy)))
-        QTest.mouseRelease(self.window.canvas, Qt.MouseButton.LeftButton, pos=QPoint(round(170 * scale + ox), round(130 * scale + oy)))
+        QTest.mousePress(self.window.canvas, Qt.MouseButton.LeftButton, pos=self.at(45, 45))
+        QTest.mouseRelease(self.window.canvas, Qt.MouseButton.LeftButton, pos=self.at(170, 130))
         self.app.processEvents()
 
         self.assertEqual(len(self.window.document.strokes), 1)
@@ -507,9 +510,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertIn("self._sketch_strokes = [", generated)
 
     def test_canvas_keeps_the_design_proportions(self):
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         canvas = self.window.canvas
         left, top = canvas._widget_to_document(QPoint(100, 200))
         right, bottom = canvas._widget_to_document(QPoint(200, 300))
@@ -566,9 +567,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.document.elements = []
         self.window.document.strokes = [Stroke([(80, 100), (180, 100)], width=3.0)]
         self.window._refresh_all()
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
 
         preview = self.window.preview
         image = preview.grab().toImage()
@@ -583,15 +582,11 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_shape_tool_creates_a_button_without_recognition(self):
         self.show_elements()
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         index = self.window.drawing_tool_combo.findData("button")
         self.window.drawing_tool_combo.setCurrentIndex(index)
         canvas = self.window.canvas
-        scale, offset_x, offset_y = canvas._canvas_transform()
-        start = QPoint(round(offset_x + 40 * scale), round(offset_y + 50 * scale))
-        end = QPoint(round(offset_x + 180 * scale), round(offset_y + 95 * scale))
+        start, end = self.at(40, 50), self.at(180, 95)
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseMove(canvas, QPoint(start.x() + 35, start.y() + 12), 1)
         QTest.mouseMove(canvas, end, 1)
@@ -606,16 +601,12 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_shape_tool_uses_release_position_without_intermediate_mouse_move(self):
         self.show_elements()
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         self.window.drawing_tool_combo.setCurrentIndex(
             self.window.drawing_tool_combo.findData("button")
         )
         canvas = self.window.canvas
-        scale, offset_x, offset_y = canvas._canvas_transform()
-        start = QPoint(round(offset_x + 40 * scale), round(offset_y + 50 * scale))
-        end = QPoint(round(offset_x + 180 * scale), round(offset_y + 95 * scale))
+        start, end = self.at(40, 50), self.at(180, 95)
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
         self.app.processEvents()
@@ -627,64 +618,21 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertGreater(element.height, 30)
         self.assertIn("QPushButton('Button'", self.window.code_editor.toPlainText())
 
-    def test_component_move_uses_release_position_without_intermediate_mouse_move(self):
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
-        self.window.drawing_tool_combo.setCurrentIndex(
-            self.window.drawing_tool_combo.findData("select")
-        )
-        canvas = self.window.canvas
-        scale, ox, oy = canvas._canvas_transform()
-        start = QPoint(round(80 * scale + ox), round(70 * scale + oy))
-        end = QPoint(round(130 * scale + ox), round(100 * scale + oy))
-        old_x, old_y = self.element.x, self.element.y
-        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
-        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
-        self.app.processEvents()
-
-        self.assertGreater(self.element.x, old_x)
-        self.assertGreater(self.element.y, old_y)
-
-    def test_component_resize_uses_release_position_without_intermediate_mouse_move(self):
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
-        self.window.drawing_tool_combo.setCurrentIndex(
-            self.window.drawing_tool_combo.findData("select")
-        )
-        canvas = self.window.canvas
-        scale, ox, oy = canvas._canvas_transform()
-        start = QPoint(round((self.element.x + self.element.width) * scale + ox),
-                       round((self.element.y + self.element.height) * scale + oy))
-        end = QPoint(round(240 * scale + ox), round(150 * scale + oy))
-        old_width, old_height = self.element.width, self.element.height
-        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
-        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
-        self.app.processEvents()
-
-        self.assertGreater(self.element.width, old_width)
-        self.assertGreater(self.element.height, old_height)
-
     def test_snap_only_moves_the_edges_being_dragged(self):
         button = UIElement("button", 43, 47, 123, 37)
         self.show_elements(button)
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         self.window.drawing_tool_combo.setCurrentIndex(self.window.drawing_tool_combo.findData("select"))
         canvas = self.window.canvas
-        scale, ox, oy = canvas._canvas_transform()
-        to_canvas = lambda x, y: QPoint(round(x * scale + ox), round(y * scale + oy))
 
-        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(90, 65))
-        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(150, 125))
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=self.at(90, 65))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=self.at(150, 125))
         self.assertEqual((button.width, button.height), (123, 37))
         self.assertEqual((button.x % 10, button.y % 10), (0, 0))
 
         left, top = button.x, button.y
-        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(left + 123, top + 37))
-        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(left + 162, top + 68))
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=self.at(left + 123, top + 37))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=self.at(left + 162, top + 68))
         self.assertEqual((button.x, button.y), (left, top))
         self.assertEqual(((left + button.width) % 10, (top + button.height) % 10), (0, 0))
 
@@ -692,8 +640,7 @@ class MainWindowEditingTests(unittest.TestCase):
         """Drag on the canvas with the select tool, in page coordinates."""
         canvas = self.window.canvas
         canvas.set_tool("select")
-        scale, ox, oy = canvas._canvas_transform()
-        start, end = (QPoint(round(x * scale + ox), round(y * scale + oy)) for x, y in (start, end))
+        start, end = self.at(*start), self.at(*end)
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseMove(canvas, end)
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
@@ -705,9 +652,7 @@ class MainWindowEditingTests(unittest.TestCase):
         outside = UIElement("button", 280, 320, 100, 40)
         self.window.document.strokes = [ink]
         self.show_elements(panel, inside, outside)
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
 
         self.drag((200, 250), (240, 280))
 
@@ -720,9 +665,7 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_dragging_one_selected_component_moves_the_selection(self):
         first, second = UIElement("button", 60, 100, 100, 40), UIElement("button", 200, 105, 100, 40)
         self.show_elements(first, second)
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         self.window.select_element(first.element_id)
         self.window.toggle_selected_element(second.element_id)
 
@@ -737,19 +680,15 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_line_tool_creates_horizontal_and_vertical_components(self):
         self.show_elements()
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         self.window.drawing_tool_combo.setCurrentIndex(
             self.window.drawing_tool_combo.findData("line")
         )
         canvas = self.window.canvas
-        scale, ox, oy = canvas._canvas_transform()
-        to_canvas = lambda x, y: QPoint(round(x * scale + ox), round(y * scale + oy))
 
         for start_point, end_point in (((40, 50), (160, 50)), ((220, 60), (220, 180))):
-            QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(*start_point))
-            QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(*end_point))
+            QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=self.at(*start_point))
+            QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=self.at(*end_point))
         self.app.processEvents()
 
         lines = self.window.document.elements
@@ -763,16 +702,12 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_line_drawn_at_the_edge_stays_on_the_canvas(self):
         self.show_elements()
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         self.window.drawing_tool_combo.setCurrentIndex(self.window.drawing_tool_combo.findData("line"))
         canvas = self.window.canvas
-        scale, ox, oy = canvas._canvas_transform()
-        to_canvas = lambda x, y: QPoint(round(x * scale + ox), round(y * scale + oy))
 
-        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(798, 50))
-        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(798, 300))
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=self.at(798, 50))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=self.at(798, 300))
 
         line = self.window.document.elements[0]
         self.assertEqual(line.x + line.width, self.window.document.width)
@@ -862,24 +797,20 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_canvas_select_tool_moves_and_resizes_component(self):
         component = UIElement("button", 40, 40, 100, 50, text="Move me", confirmed=True)
         self.show_elements(component)
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         self.window.drawing_tool_combo.setCurrentIndex(self.window.drawing_tool_combo.findData("select"))
         self.app.processEvents()
         canvas = self.window.canvas
-        scale, ox, oy = canvas._canvas_transform()
-        point = lambda x, y: QPoint(round(ox + x * scale), round(oy + y * scale))
-        start = point(80, 60)
-        end = point(115, 83)
+        start = self.at(80, 60)
+        end = self.at(115, 83)
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseMove(canvas, end, 10)
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
         self.app.processEvents()
         self.assertEqual((component.x, component.y), (80.0, 60.0))
 
-        start = point(component.x + component.width, component.y + component.height)
-        end = point(component.x + component.width + 27, component.y + component.height + 21)
+        start = self.at(component.x + component.width, component.y + component.height)
+        end = self.at(component.x + component.width + 27, component.y + component.height + 21)
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseMove(canvas, end, 10)
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
@@ -1146,22 +1077,15 @@ class MainWindowEditingTests(unittest.TestCase):
 
     def test_interpret_button_turns_canvas_strokes_into_reviewable_suggestions(self):
         self.show_elements()
-        # Force geometry-only mode to keep the test deterministic and avoid
-        # downloading OCR models. Interpretation uses the same background worker.
-        self.window.engine_combo.setCurrentIndex(0)
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         canvas = self.window.canvas
-        scale, offset_x, offset_y = canvas._canvas_transform()
         design_points = [
             (40, 40), (90, 40), (140, 40), (180, 40),
             (180, 60), (180, 90), (180, 110),
             (140, 110), (90, 110), (40, 110),
             (40, 90), (40, 60), (40, 40),
         ]
-        canvas_points = [QPoint(round(offset_x + x * scale), round(offset_y + y * scale))
-                         for x, y in design_points]
+        canvas_points = [self.at(x, y) for x, y in design_points]
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=canvas_points[0])
         for point in canvas_points[1:-1]:
             QTest.mouseMove(canvas, point, 1)
@@ -1226,26 +1150,20 @@ class MainWindowEditingTests(unittest.TestCase):
         self.app.processEvents()
         canvas = self.window.canvas
         canvas.set_tool("select")
-        scale, x, y = canvas._canvas_transform()
-        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton,
-                         pos=QPoint(round(x + 90 * scale), round(y + 60 * scale)))
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=self.at(90, 60))
         self.assertEqual(self.window.selected_id, button.element_id)
 
     def test_canvas_click_selects_but_drag_inside_component_draws(self):
-        self.window.resize(1280, 800)
-        self.window.show()
-        self.app.processEvents()
+        self.show_window()
         canvas = self.window.canvas
-        scale, offset_x, offset_y = canvas._canvas_transform()
-        to_canvas = lambda x, y: QPoint(round(offset_x + x * scale), round(offset_y + y * scale))
 
-        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(80, 75))
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=self.at(80, 75))
         self.assertEqual(self.window.selected_id, self.element.element_id)
         self.assertEqual(self.window.document.strokes, [])
 
-        start = to_canvas(60, 60)
-        middle = to_canvas(85, 65)
-        end = to_canvas(110, 70)
+        start = self.at(60, 60)
+        middle = self.at(85, 65)
+        end = self.at(110, 70)
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseMove(canvas, middle, 1)
         QTest.mouseMove(canvas, end, 1)
@@ -1253,7 +1171,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(len(self.window.document.strokes), 1)
 
-        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=to_canvas(300, 300))
+        QTest.mouseClick(canvas, Qt.MouseButton.LeftButton, pos=self.at(300, 300))
         self.assertIsNone(self.window.selected_id)
         self.assertEqual(len(self.window.document.strokes), 1)
 
