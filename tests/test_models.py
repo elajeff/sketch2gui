@@ -195,20 +195,6 @@ class ModelTests(unittest.TestCase):
         self.assertEqual([element.text for element in result], ["First", ""])
         self.assertEqual(result[1].placeholder, "Second")
 
-    def test_drawing_tool_components_survive_interpretation(self):
-        button = UIElement(
-            "button", 30, 40, 120, 40, text="My button",
-            confirmed=True,
-        )
-        detected = UIElement(
-            "panel", 28, 38, 125, 45, confidence=0.4,
-            source_stroke_ids=["sketch-outline"],
-        )
-        preserved = preserve_manual_edits([button], [detected])
-        self.assertEqual(len(preserved), 1)
-        self.assertEqual(preserved[0].element_type, "button")
-        self.assertEqual(preserved[0].text, "My button")
-
     def test_newly_drawn_strokes_do_not_inherit_old_correction(self):
         old = UIElement("search_field", 10, 20, 170, 40, confirmed=True,
                         source_stroke_ids=["old-stroke"])

@@ -20,3 +20,8 @@ def line(x1, y1, x2, y2, n=16):
 
 def ellipse(cx, cy, rx, ry, n=80):
     return Stroke([(cx + rx*cos(2*pi*i/n), cy + ry*sin(2*pi*i/n)) for i in range(n+1)])
+
+
+def small_word(y=40):
+    """Three small strokes that read as one word, standing on y."""
+    return [Stroke([(30, y), (34, y - 10), (38, y)]), Stroke([(42, y), (42, y - 10), (47, y)]), Stroke([(52, y - 10), (52, y)])]
