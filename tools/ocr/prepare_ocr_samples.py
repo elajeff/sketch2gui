@@ -134,11 +134,7 @@ class CropWindow:
         self.save_button.configure(state="disabled")
 
     def save_crop(self):
-        if self.rect_id is None:
-            return
         coords = self.canvas.coords(self.rect_id)
-        if len(coords) != 4:
-            return
         box = map_display_rect_to_image(
             tuple(coords), self.scale_x, self.scale_y, self.original_width, self.original_height
         )
@@ -159,7 +155,6 @@ class CropWindow:
             messagebox.showwarning("Text required", "Expected text cannot be empty.", parent=self.root)
             return
 
-        self.output_dir.mkdir(parents=True, exist_ok=True)
         index = 1
         while True:
             stem = safe_stem(truth, index)

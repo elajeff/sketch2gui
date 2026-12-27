@@ -8,9 +8,7 @@ from tools.ocr.benchmark_ocr import (
     cer,
     discover_samples,
     edit_distance,
-    normalized,
     normalized_exact_match,
-    raw_exact_match,
 )
 
 
@@ -37,11 +35,7 @@ class BenchmarkHelpersTests(unittest.TestCase):
             self.assertEqual(len(discover_samples(root)), 1)
             self.assertEqual(discover_samples(root)[0][1], "Search")
 
-    def test_normalized_exact_match_ignores_case_and_repeated_spaces(self):
-        self.assertEqual(normalized(" SEARCH  FIELD "), normalized("search field"))
-
-    def test_raw_exact_match_remains_distinct_from_normalized_match(self):
+    def test_normalized_match_ignores_case_and_repeated_spaces(self):
         truth = "Search  Field"
         prediction = "search field"
-        self.assertFalse(raw_exact_match(truth, prediction))
         self.assertTrue(normalized_exact_match(truth, prediction))

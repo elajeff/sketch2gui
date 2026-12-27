@@ -41,11 +41,6 @@ def normalized(text: str) -> str:
     return " ".join(text.casefold().split())
 
 
-def raw_exact_match(reference: str, prediction: str) -> bool:
-    """Compare original text exactly, including case and whitespace."""
-    return reference == prediction
-
-
 def normalized_exact_match(reference: str, prediction: str) -> bool:
     return normalized(reference) == normalized(prediction)
 
@@ -109,10 +104,8 @@ def main() -> int:
                     result = backend.recognize(image.copy())
                 prediction = result.text.strip()
                 duration = result.duration_ms
-                if duration is None:
-                    duration = 0.0
                 record = {"image": path.name, "truth": truth, "prediction": prediction,
-                          "exact_match": raw_exact_match(truth, prediction),
+                          "exact_match": truth == prediction,
                           "normalized_exact_match": normalized_exact_match(truth, prediction),
                           "cer": cer(truth, prediction), "duration_ms": round(duration, 2),
                           "confidence": result.confidence}
@@ -126,16 +119,14 @@ def main() -> int:
                                 "duration_ms": None, "confidence": None, "error": error})
                 csv_rows.append({"engine": engine_name, **records[-1]})
         successful = [row for row in records if "error" not in row]
-        scored = [row for row in records if "cer" in row]
-        timed = [row for row in successful if isinstance(row.get("duration_ms"), (int, float))]
         summary = {
             "model": getattr(backend, "name", engine_name), "load_time_ms": round(load_ms, 2),
             "sample_count": len(samples), "successful_samples": len(successful), "failed_samples": len(records) - len(successful),
             # Failed inferences count as incorrect/empty, keeping both engines on the same denominator.
-            "exact_match_accuracy": (sum(r["exact_match"] for r in scored) / len(samples) if samples else None),
-            "normalized_exact_match_accuracy": (sum(r["normalized_exact_match"] for r in scored) / len(samples) if samples else None),
-            "mean_character_error_rate": (statistics.mean(r["cer"] for r in scored) if scored else None),
-            "median_inference_ms": (statistics.median(r["duration_ms"] for r in timed) if timed else None),
+            "exact_match_accuracy": (sum(r["exact_match"] for r in records) / len(samples) if samples else None),
+            "normalized_exact_match_accuracy": (sum(r["normalized_exact_match"] for r in records) / len(samples) if samples else None),
+            "mean_character_error_rate": (statistics.mean(r["cer"] for r in records) if records else None),
+            "median_inference_ms": (statistics.median(r["duration_ms"] for r in successful) if successful else None),
             "samples": records,
         }
         run_details["engines"][engine_name] = summary
