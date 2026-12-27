@@ -32,6 +32,10 @@ def new_id(prefix: str = "element") -> str:
     return f"{prefix}_{uuid4().hex[:8]}"
 
 
+def _loaded_text(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
 def clamp(value: float, low: float, high: float) -> float:
     return min(max(low, value), high)
 
@@ -217,7 +221,7 @@ class UIElement:
             element_type=str(data.get("type", "panel")),
             x=float(bounds.get("x", 0)), y=float(bounds.get("y", 0)),
             width=float(bounds.get("width", 100)), height=float(bounds.get("height", 40)),
-            text=str(data.get("text", "")), placeholder=str(data.get("placeholder", "")),
+            text=_loaded_text(data.get("text")), placeholder=_loaded_text(data.get("placeholder")),
             element_id=str(data.get("id") or new_id()), confidence=float(data.get("confidence", 1.0)),
             alternatives=[str(x) for x in alternatives if x in COMPONENT_NAMES],
             confirmed=bool(data.get("confirmed", False)),
@@ -226,7 +230,7 @@ class UIElement:
             chart_values=data.get("chart_values", []),
             table_rows=data.get("table_rows", 3), table_columns=data.get("table_columns", 3),
             table_cells=data.get("table_cells", []), checked=bool(data.get("checked", False)),
-            options=[str(x) for x in options],
+            options=[str(x) for x in options if x is not None],
         )
 
 
@@ -261,7 +265,7 @@ def resized_table(rows: int, columns: int, cells: list[list[str]]) -> tuple[int,
         row = cells[row_index] if row_index < len(cells) else []
         if not isinstance(row, list):
             raise ValueError("Each table row must be a list")
-        grid.append([str(row[col])[:MAX_CELL_CHARS] if col < len(row) else "" for col in range(columns)])
+        grid.append([_loaded_text(row[col])[:MAX_CELL_CHARS] if col < len(row) else "" for col in range(columns)])
     return rows, columns, grid
 
 
@@ -485,7 +489,8 @@ class DesignDocument:
             height = max(200, min(3000, int(canvas.get("height", 600))))
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError("Project canvas dimensions must be integers between 200 and 3000") from exc
-        strokes = [Stroke.from_dict(stroke) for stroke in strokes_data]
+        # Recognition measures every stroke, which needs at least one point.
+        strokes = [stroke for stroke in map(Stroke.from_dict, strokes_data) if stroke.points]
         elements = [UIElement.from_dict(element) for element in elements_data]
         if len({stroke.stroke_id for stroke in strokes}) != len(strokes):
             raise ValueError("Project contains duplicate stroke IDs")
@@ -493,7 +498,7 @@ class DesignDocument:
             raise ValueError("Project contains duplicate component IDs")
 
         document = cls(
-            width=width, height=height, name=str(data.get("name", "Untitled sketch")),
+            width=width, height=height, name=str(data.get("name") or "Untitled sketch"),
             strokes=strokes,
             elements=elements,
         )
