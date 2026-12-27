@@ -3,19 +3,29 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from ..models import COMPONENT_NAMES, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement
 from .painting import paint_chart, paint_tick
 
 DRAWING_FOOTER_HEIGHT = 28
+# How close to a corner, on the page, a press starts a resize.
+HANDLE_REACH = 12.0
 DRAW_TOOL_NAMES = {
     "freehand": "Freehand",
     "select": "Select",
     **{key: COMPONENT_NAMES[key]
        for key in ("panel", "button", "text_field", "label", "table", "chart", "ellipse", "line")},
 }
+
+
+def _corners(element: UIElement) -> dict[str, tuple[float, float]]:
+    left, top, right, bottom = element.x, element.y, element.x + element.width, element.y + element.height
+    return {
+        "resize-tl": (left, top), "resize-tr": (right, top),
+        "resize-bl": (left, bottom), "resize-br": (right, bottom),
+    }
 
 
 class DrawingCanvas(QWidget):
@@ -29,14 +39,12 @@ class DrawingCanvas(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumSize(320, 260)
-        self.setMouseTracking(True)
         # Taking focus makes a properties field report its text before the selection changes.
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent, True)
         self.document = DesignDocument()
         self.selected_id: str | None = None
         self.selected_ids: set[str] = set()
-        self.drawing_enabled = True
         self._current_points: list[tuple[float, float]] = []
         self._dragged = False
         self.active_tool = "freehand"
@@ -110,12 +118,9 @@ class DrawingCanvas(QWidget):
         )
 
     def mousePressEvent(self, event):
-        if event.button() != Qt.MouseButton.LeftButton or not self.drawing_enabled:
+        if event.button() != Qt.MouseButton.LeftButton:
             return super().mousePressEvent(event)
         pos = event.position()
-        if pos.y() >= self._drawing_height():
-            self.element_selected.emit(None)
-            return super().mousePressEvent(event)
         point = self._widget_to_document(pos)
         if not (0 <= point[0] <= self.document.width and 0 <= point[1] < self.document.height):
             self.element_selected.emit(None)
@@ -126,19 +131,9 @@ class DrawingCanvas(QWidget):
         if self.active_tool == "select":
             hit = self._element_at(point)
             if hit is None:
-                # Rounding can put a click just outside a corner, so handles accept nearby points.
-                resize_handle_tolerance = 12.0
+                # Rounding can put a click just outside a corner.
                 for element in reversed(self.document.ordered_elements()):
-                    corners = (
-                        (element.x, element.y),
-                        (element.x + element.width, element.y),
-                        (element.x, element.y + element.height),
-                        (element.x + element.width, element.y + element.height),
-                    )
-                    if any(
-                        math.hypot(point[0] - cx, point[1] - cy) <= resize_handle_tolerance
-                        for cx, cy in corners
-                    ):
+                    if any(math.dist(point, corner) <= HANDLE_REACH for corner in _corners(element).values()):
                         hit = element
                         break
             modifiers = event.modifiers()
@@ -154,13 +149,9 @@ class DrawingCanvas(QWidget):
                 self._component_drag_start = point
                 self._component_drag_bounds = (hit.x, hit.y, hit.width, hit.height)
                 self._component_drag_current = self._component_drag_bounds
-                x, y, w, h = hit.x, hit.y, hit.width, hit.height
-                corners = {
-                    "resize-tl": (x, y), "resize-tr": (x+w, y),
-                    "resize-bl": (x, y+h), "resize-br": (x+w, y+h),
-                }
-                close_corner = min(corners, key=lambda key: math.hypot(point[0]-corners[key][0], point[1]-corners[key][1]))
-                self._component_drag_mode = close_corner if math.hypot(point[0]-corners[close_corner][0], point[1]-corners[close_corner][1]) <= 12 else "move"
+                corners = _corners(hit)
+                closest = min(corners, key=lambda mode: math.dist(point, corners[mode]))
+                self._component_drag_mode = closest if math.dist(point, corners[closest]) <= HANDLE_REACH else "move"
             self.update()
             return super().mousePressEvent(event)
 
@@ -188,17 +179,13 @@ class DrawingCanvas(QWidget):
             bounds = (x + dx, y + dy, w, h)
         else:
             left, top, right, bottom = x, y, x + w, y + h
-            resize_left = mode in ("resize-tl", "resize-bl")
-            resize_right = mode in ("resize-tr", "resize-br")
-            resize_top = mode in ("resize-tl", "resize-tr")
-            resize_bottom = mode in ("resize-bl", "resize-br")
-            if resize_left:
+            if mode in ("resize-tl", "resize-bl"):
                 left = min(x + dx, right - 8)
-            if resize_right:
+            else:
                 right = max(x + w + dx, left + 8)
-            if resize_top:
+            if mode in ("resize-tl", "resize-tr"):
                 top = min(y + dy, bottom - 8)
-            if resize_bottom:
+            else:
                 bottom = max(y + h + dy, top + 8)
             bounds = (left, top, right - left, bottom - top)
         self._component_drag_current = bounds
@@ -206,27 +193,18 @@ class DrawingCanvas(QWidget):
         self.update()
 
     def mouseMoveEvent(self, event):
-        interaction_active = (
-            self._component_drag_id is not None
-            or (self._shape_start is not None and self._drag_tool is not None)
-            or bool(self._current_points)
-        )
-        if self.drawing_enabled and interaction_active:
-            pos = event.position()
-            point = self._widget_to_document(pos, clamp=True)
-            if self._component_drag_id:
-                self._update_component_drag(point)
-                return super().mouseMoveEvent(event)
-            if self._shape_start is not None and self._drag_tool:
-                self._shape_end = point
+        point = self._widget_to_document(event.position(), clamp=True)
+        if self._component_drag_id:
+            self._update_component_drag(point)
+        elif self._shape_start is not None and self._drag_tool:
+            self._shape_end = point
+            self.update()
+        elif self._current_points:
+            if abs(point[0] - self._current_points[-1][0]) + abs(point[1] - self._current_points[-1][1]) >= 1.5:
+                self._current_points.append(point)
+                start_x, start_y = self._current_points[0]
+                self._dragged = self._dragged or math.hypot(point[0] - start_x, point[1] - start_y) >= 4.0
                 self.update()
-                return super().mouseMoveEvent(event)
-            if self._current_points:
-                if abs(point[0] - self._current_points[-1][0]) + abs(point[1] - self._current_points[-1][1]) >= 1.5:
-                    self._current_points.append(point)
-                    start_x, start_y = self._current_points[0]
-                    self._dragged = self._dragged or math.hypot(point[0] - start_x, point[1] - start_y) >= 4.0
-                    self.update()
         super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event):
@@ -243,8 +221,7 @@ class DrawingCanvas(QWidget):
         super().mouseReleaseEvent(event)
 
     def _finish_drag(self, release_point: tuple[float, float]) -> None:
-        if self.drawing_enabled:
-            self._update_component_drag(release_point)
+        self._update_component_drag(release_point)
         element_id = self._component_drag_id
         start_x, start_y = self._component_drag_bounds[:2]
         bounds = self._component_drag_current
@@ -272,10 +249,7 @@ class DrawingCanvas(QWidget):
             self.element_geometry_changed.emit(element_id, x, y, width, height)
 
     def _finish_shape(self, release_point: tuple[float, float]) -> None:
-        if self.drawing_enabled:
-            self._shape_end = release_point
-        start = self._shape_start
-        end = self._shape_end or start
+        start, end = self._shape_start, release_point
         tool = self._drag_tool
         self._shape_start = None
         self._shape_end = None
@@ -307,13 +281,9 @@ class DrawingCanvas(QWidget):
                 "text_field": {"placeholder": DEFAULT_PLACEHOLDER["text_field"]},
                 "label": {"text": "Label"},
             }
-            element = UIElement(
-                tool, x, y, width, height,
-                text=defaults.get(tool, {}).get("text", ""),
-                placeholder=defaults.get(tool, {}).get("placeholder", ""),
-                confidence=1.0, confirmed=True,
-            )
-            self.element_added.emit(element)
+            self.element_added.emit(UIElement(
+                tool, x, y, width, height, confidence=1.0, confirmed=True, **defaults.get(tool, {}),
+            ))
 
     def _finish_stroke(self, release_point: tuple[float, float], on_drawing_area: bool) -> None:
         # Qt may deliver a release at a new position without an intermediate move event.
@@ -366,18 +336,12 @@ class DrawingCanvas(QWidget):
         for stroke in self.document.strokes:
             if not stroke.points:
                 continue
-            path = QPainterPath(QPointF(*stroke.points[0]))
-            for point in stroke.points[1:]:
-                path.lineTo(QPointF(*point))
             pen.setWidthF(stroke.width)
             painter.setPen(pen)
-            painter.drawPath(path)
+            painter.drawPolyline([QPointF(*point) for point in stroke.points])
         if self._current_points:
-            path = QPainterPath(QPointF(*self._current_points[0]))
-            for point in self._current_points[1:]:
-                path.lineTo(QPointF(*point))
             painter.setPen(QPen(QColor("#2563EB"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-            painter.drawPath(path)
+            painter.drawPolyline([QPointF(*point) for point in self._current_points])
 
     def _paint_new_shape(self, painter: QPainter) -> None:
         """Outline the shape being dragged out with a component tool."""
@@ -469,8 +433,7 @@ class DrawingCanvas(QWidget):
                 if self.active_tool == "select":
                     painter.setPen(QPen(QColor("#2563EB"), 1))
                     painter.setBrush(QColor("white"))
-                    for hx, hy in ((element.x, element.y), (element.x+element.width, element.y),
-                                   (element.x, element.y+element.height), (element.x+element.width, element.y+element.height)):
+                    for hx, hy in _corners(element).values():
                         painter.drawRect(int(hx)-4, int(hy)-4, 8, 8)
             if element.needs_review:
                 painter.setPen(QPen(Qt.PenStyle.NoPen))
