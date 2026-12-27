@@ -206,9 +206,6 @@ def _interior_image(strokes: list[Stroke], bounds: tuple[float, float, float, fl
 
 def _smooth(stroke: Stroke, radius: float) -> Stroke:
     """Average the stroke over a short distance, because a mouse draws in small steps that OCR misreads."""
-    if radius == 0:
-        # Level ink: there is nothing to average, and a step of 0 never finishes.
-        return stroke
     step = radius / 5
     points = [stroke.points[0]]
     travelled = 0.0
@@ -242,8 +239,10 @@ def _render_strokes(strokes: list[Stroke]):
     height = max(28, int((bottom - top + 2 * pad) * scale))
     # The OCR model shrinks the image to a fixed height, and thin lines fade out.
     line_width = max(2, round((bottom - top) * scale * 0.05))
+    # At least half a pixel: level ink has next to no height, and tiny steps take forever.
+    radius = max((bottom - top) * 0.05, 0.5 / scale)
     return draw_ink(
-        [_smooth(stroke, (bottom - top) * 0.05) for stroke in strokes], size=(width, height), origin=(left, top), scale=scale, padding=pad, line_width=line_width,
+        [_smooth(stroke, radius) for stroke in strokes], size=(width, height), origin=(left, top), scale=scale, padding=pad, line_width=line_width,
     )
 
 

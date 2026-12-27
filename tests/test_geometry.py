@@ -455,8 +455,11 @@ class GeometryTests(unittest.TestCase):
             images.append(image.convert("L"))
             return SimpleNamespace(text="--", confidence=0.95)
 
-        recognize_sketch(DesignDocument(strokes=[line(60, 50, 78, 50), line(88, 50, 106, 50)]), ocr=ocr)
-        self.assertLess(images[0].getextrema()[0], 128)
+        for slant in (0, 1e-7):
+            with self.subTest(slant=slant):
+                images.clear()
+                recognize_sketch(DesignDocument(strokes=[line(60, 50, 78, 50 + slant), line(88, 50, 106, 50)]), ocr=ocr)
+                self.assertLess(images[0].getextrema()[0], 128)
 
     def test_empty_ocr_text_does_not_create_a_label(self):
         strokes = [
