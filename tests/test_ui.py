@@ -698,6 +698,19 @@ class MainWindowEditingTests(unittest.TestCase):
         QTest.mouseMove(canvas, end)
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end)
 
+    def test_resizing_past_the_page_edge_keeps_the_opposite_edge(self):
+        for start, press, release, expected in (
+            ((600, 200, 160, 100), (752, 292), (799, 599), (600, 200, 200, 400)),
+            ((40, 100, 160, 100), (48, 108), (1, 1), (0, 0, 200, 200)),
+        ):
+            with self.subTest(start=start):
+                panel = UIElement("panel", *start)
+                self.show_elements(panel)
+
+                self.drag(press, release)
+
+                self.assertEqual((panel.x, panel.y, panel.width, panel.height), expected)
+
     def test_dragging_a_panel_takes_its_contents_along(self):
         ink = Stroke([(140, 140), (180, 160)])
         panel = UIElement("panel", 100, 100, 200, 200)

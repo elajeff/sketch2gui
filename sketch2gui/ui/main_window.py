@@ -402,10 +402,12 @@ class MainWindow(QMainWindow):
         element = self.document.element(element_id)
         if element is None or self._busy:
             return
-        width = clamp(float(width), 8.0, float(self.document.width))
-        height = clamp(float(height), 8.0, float(self.document.height))
-        x = clamp(float(x), 0.0, float(self.document.width) - width)
-        y = clamp(float(y), 0.0, float(self.document.height) - height)
+        # Cut off what's past the page, so the edges that weren't dragged stay where they are.
+        right, bottom = x + width, y + height
+        x = clamp(x, 0.0, self.document.width - 8.0)
+        y = clamp(y, 0.0, self.document.height - 8.0)
+        width = clamp(right - x, 8.0, self.document.width - x)
+        height = clamp(bottom - y, 8.0, self.document.height - y)
         if (element.x, element.y, element.width, element.height) == (x, y, width, height):
             return
         self._snapshot()
