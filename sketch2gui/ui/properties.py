@@ -94,7 +94,7 @@ class PropertiesPanel(QWidget):
         outer.addWidget(self.accept_button)
         outer.addStretch(1)
 
-        self.type_combo.currentIndexChanged.connect(self._type_changed)
+        self.type_combo.currentIndexChanged.connect(lambda: self._send("element_type", self.type_combo.currentData()))
         self.accept_button.clicked.connect(lambda: self._send("confirmed", True))
         self.checked_box.toggled.connect(lambda checked: self._send("checked", checked))
         self.text_edit.editingFinished.connect(lambda: self._send("text", self.text_edit.text()))
@@ -124,11 +124,7 @@ class PropertiesPanel(QWidget):
             return
         raw = self.chart_values_edit.text().strip()
         try:
-            if not raw:
-                values = []
-            else:
-                parts = [part.strip() for part in raw.split(",")]
-                values = normalize_chart_values(parts)
+            values = normalize_chart_values(raw.split(",")) if raw else []
         except ValueError:
             self.chart_values_edit.setStyleSheet("QLineEdit { border: 1px solid #D92D20; }")
             self.chart_values_edit.setToolTip(f"Enter up to {MAX_CHART_VALUES} comma-separated finite numbers, e.g. 4, 7, 3, 8.")
@@ -143,10 +139,6 @@ class PropertiesPanel(QWidget):
     def _send(self, field: str, value: object) -> None:
         if not self._loading and self._element_id:
             self.change_requested.emit(field, value)
-
-    def _type_changed(self, index: int) -> None:
-        if not self._loading and self._element_id:
-            self.change_requested.emit("element_type", self.type_combo.itemData(index))
 
     def set_element(self, element: UIElement | None) -> None:
         self._loading = True

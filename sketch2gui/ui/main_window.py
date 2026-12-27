@@ -23,12 +23,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..app_icon import load_app_icon
 from ..codegen import generate_python
 from ..layout import tidy
 from ..models import (
     COMPONENT_NAMES,
-    MAX_CELL_CHARS,
     MAX_PROJECT_ELEMENTS,
     MAX_PROJECT_POINTS,
     MAX_PROJECT_STROKES,
@@ -54,26 +52,12 @@ CODE_REFRESH_DELAY_MS = 150
 
 def _optional_modules_available(*module_names: str) -> bool:
     """Return whether every optional dependency is discoverable without importing it."""
-    try:
-        return all(importlib.util.find_spec(name) is not None for name in module_names)
-    except (ImportError, ValueError):
-        return False
-
-
-def _paddle_dependencies_available() -> bool:
-    """Avoid selecting Paddle by default when its optional dependencies are missing."""
-    return _optional_modules_available("paddle", "paddleocr")
-
-
-def _trocr_dependencies_available() -> bool:
-    """Expose the experimental TrOCR option only when its optional packages exist."""
-    return _optional_modules_available("torch", "transformers")
+    return all(importlib.util.find_spec(name) is not None for name in module_names)
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowIcon(load_app_icon())
         self.resize(1540, 930)
         self.setMinimumSize(1120, 720)
         self.document = DesignDocument()
@@ -141,14 +125,14 @@ class MainWindow(QMainWindow):
         self.engine_combo = QComboBox()
         self.engine_combo.addItem("OCR off (geometry only)", "off")
         self.engine_combo.addItem("PaddleOCR · English (recommended)", "paddle")
-        if _trocr_dependencies_available():
+        if _optional_modules_available("torch", "transformers"):
             self.engine_combo.addItem("TrOCR · handwritten (experimental)", "trocr")
         self.engine_combo.setToolTip(
             "PaddleOCR is the recommended OCR based on a small local test. "
             "When installed, it is selected automatically. OCR models may download on first use; "
             "choose OCR off for geometry-only operation."
         )
-        if _paddle_dependencies_available():
+        if _optional_modules_available("paddle", "paddleocr"):
             self.engine_combo.setCurrentIndex(1)
         for widget in (self.interpret_button, self.undo_button, self.redo_button, self.clear_button,
                        self.save_button, self.save_as_button, self.open_button, self.export_button, self.delete_button, self.sample_button, self.engine_combo):
@@ -382,8 +366,6 @@ class MainWindow(QMainWindow):
         self.tidy_button.setEnabled(len(self.document.elements) >= 2 and not self._busy)
 
     def toggle_selected_element(self, element_id):
-        if element_id is None:
-            return
         if self.document.element(element_id) is None:
             return
         if element_id in self.selected_ids:
@@ -391,11 +373,6 @@ class MainWindow(QMainWindow):
         else:
             self.selected_ids.add(element_id)
             self.selected_id = element_id
-        if self.selected_id not in self.selected_ids:
-            self.selected_id = next(
-                (element.element_id for element in self.document.elements if element.element_id in self.selected_ids),
-                None,
-            )
         self._refresh_selection_ui()
 
     def commit_element_geometry(self, element_id: str, x: float, y: float, width: float, height: float):
@@ -434,11 +411,9 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Moved {len(moving)} component(s).", 2200)
 
     def duplicate_selected_elements(self):
-        if self._busy or not self.selected_ids:
+        if self._busy:
             return
         selected = [e for e in self.document.elements if e.element_id in self.selected_ids]
-        if not selected:
-            return
         if len(self.document.elements) + len(selected) > MAX_PROJECT_ELEMENTS:
             self.statusBar().showMessage("Duplicating these components would exceed the project component limit.", 4000)
             return
@@ -451,13 +426,9 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Duplicated {len(created)} component(s).", 2200)
 
     def align_selected_elements(self):
-        if self._busy or len(self.selected_ids) < 2:
-            self.statusBar().showMessage("Hold Shift and select at least two components, then choose Align.", 3000)
+        if self._busy:
             return
-
         chosen = [element for element in self.document.elements if element.element_id in self.selected_ids]
-        if len(chosen) < 2:
-            return
         anchor = next((element for element in chosen if element.element_id == self.selected_id), chosen[0])
         positions = self.document.aligned_positions(chosen, anchor, str(self.align_combo.currentData()))
         if positions is None:
@@ -500,7 +471,6 @@ class MainWindow(QMainWindow):
         element = self.document.element(element_id)
         if element is None or element.element_type != "table" or self._busy:
             return
-        value = str(value)[:MAX_CELL_CHARS]
         changed = [(row, column) for row, column in cells
                    if 0 <= row < element.table_rows and 0 <= column < element.table_columns
                    and element.table_cells[row][column] != value]
@@ -510,10 +480,7 @@ class MainWindow(QMainWindow):
         for row, column in changed:
             element.table_cells[row][column] = value
         element.confirm()
-        self._refresh_code()
-        self.canvas.update()
-        self._refresh_selection_ui()
-        self._refresh_edit_controls()
+        self._refresh_all(rebuild_preview=False)
 
     def add_created_element(self, element: UIElement):
         if self._busy:
@@ -623,10 +590,7 @@ class MainWindow(QMainWindow):
         element.confirm()
         # The field already shows the new text. Rebuilding the preview here would
         # drop its focus or lose the click on the next field.
-        self._refresh_code()
-        self.canvas.set_document(self.document)
-        self._refresh_selection_ui()
-        self._refresh_edit_controls()
+        self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Text field updated.", 2200)
 
     def select_element(self, element_id):
@@ -686,8 +650,6 @@ class MainWindow(QMainWindow):
         if self._busy or not self.selected_ids:
             return
         removed = [element for element in self.document.elements if element.element_id in self.selected_ids]
-        if not removed:
-            return
         kept = [element for element in self.document.elements if element.element_id not in self.selected_ids]
         kept_ids = {stroke_id for element in kept for stroke_id in element.source_stroke_ids}
         source_ids = {stroke_id for element in removed for stroke_id in element.source_stroke_ids} - kept_ids
