@@ -246,7 +246,6 @@ class MainWindow(QMainWindow):
         self.drawing_tool_combo.currentIndexChanged.connect(
             lambda _index: self.canvas.set_tool(str(self.drawing_tool_combo.currentData()))
         )
-        self.canvas.set_tool(str(self.drawing_tool_combo.currentData()))
         self.canvas.element_selected.connect(self.select_element)
         self.preview.element_selected.connect(self.select_element)
         self.preview.text_edit_finished.connect(self.update_preview_text)
@@ -532,7 +531,6 @@ class MainWindow(QMainWindow):
     def _set_recognition_busy(self, busy: bool) -> None:
         """Keep all controls consistent while the background OCR worker is active."""
         self._busy = busy
-        self.canvas.drawing_enabled = not busy
         for control in (
             self.canvas, self.preview, self.properties, self.interpret_button,
             self.clear_button, self.save_button, self.save_as_button, self.save_action, self.save_as_action,
@@ -827,7 +825,7 @@ class MainWindow(QMainWindow):
         """Refresh the document views, then update shared selection state once."""
         self.canvas.set_document(self.document)
         if rebuild_preview:
-            self.preview.set_design(self.document, self.selected_id)
+            self.preview.set_design(self.document)
         self._refresh_code()
         self._refresh_edit_controls()
         self._refresh_selection_ui()

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
@@ -78,21 +78,15 @@ class _StrokePreviewLayer(QWidget):
     def paintEvent(self, event):
         document = self.owner.document
         scale, offset_x, offset_y, _, _ = self.owner._preview_transform()
-        if scale <= 0:
-            return
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.save()
         painter.translate(offset_x, offset_y)
         painter.scale(scale, scale)
         painter.setClipRect(0, 0, document.width, document.height)
         for stroke in document.unclaimed_strokes():
             if len(stroke.points) < 2:
                 continue
-            path = QPainterPath(QPointF(*stroke.points[0]))
-            for point in stroke.points[1:]:
-                path.lineTo(QPointF(*point))
             # Keep freehand strokes clearly visible in a small preview while
             # preserving their relative width on larger previews.
             display_minimum = 4.0 / scale
@@ -101,8 +95,7 @@ class _StrokePreviewLayer(QWidget):
                 QColor("#202938"), pen_width, Qt.PenStyle.SolidLine,
                 Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin,
             ))
-            painter.drawPath(path)
-        painter.restore()
+            painter.drawPolyline([QPointF(*point) for point in stroke.points])
 
 
 class PreviewOverlay(QWidget):
@@ -144,9 +137,8 @@ class PreviewSurface(QWidget):
         self.setMinimumSize(320, 240)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
 
-    def set_design(self, document: DesignDocument, selected_id: str | None) -> None:
+    def set_design(self, document: DesignDocument) -> None:
         self.document = document
-        self.selected_id = selected_id
         self._editing_widget = None
         for widget in self._widgets:
             widget.removeEventFilter(self)
@@ -269,7 +261,7 @@ class PreviewSurface(QWidget):
         scale, offset_x, offset_y, _, _ = self._preview_transform()
         widgets = {widget.property("element_id"): widget for widget in self._widgets}
         for element in self.document.ordered_elements():
-            widget = widgets.pop(element.element_id, None)
+            widget = widgets.get(element.element_id)
             if widget is None:
                 continue
             x = offset_x + int(element.x * scale)
@@ -281,8 +273,6 @@ class PreviewSurface(QWidget):
                 widget.setFrameShape(QFrame.Shape.VLine if element.height > element.width else QFrame.Shape.HLine)
             widget.raise_()
             widget.setVisible(True)
-        for widget in widgets.values():
-            widget.hide()
         self._stroke_layer.setGeometry(self.rect())
         self._stroke_layer.lower()
         self._stroke_layer.update()
