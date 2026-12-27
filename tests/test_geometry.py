@@ -448,6 +448,16 @@ class GeometryTests(unittest.TestCase):
         starts = [next(x for x in range(image.width) if image.getpixel((x, y)) < 128) for y in range(60, 220)]
         self.assertLess(max(b - a for a, b in zip(starts, starts[1:])), 5)
 
+    def test_level_strokes_reach_ocr(self):
+        images = []
+
+        def ocr(image):
+            images.append(image.convert("L"))
+            return SimpleNamespace(text="--", confidence=0.95)
+
+        recognize_sketch(DesignDocument(strokes=[line(60, 50, 78, 50), line(88, 50, 106, 50)]), ocr=ocr)
+        self.assertLess(images[0].getextrema()[0], 128)
+
     def test_empty_ocr_text_does_not_create_a_label(self):
         strokes = [
             Stroke([(30, 40), (34, 30), (38, 40)]),
