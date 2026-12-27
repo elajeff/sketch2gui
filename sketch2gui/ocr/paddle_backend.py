@@ -17,9 +17,8 @@ MODEL_HEIGHT = 48
 def _read_prediction(predictions: list[dict]) -> tuple[str, float | None]:
     if len(predictions) != 1 or not isinstance(predictions[0], dict):
         raise ValueError("PaddleOCR did not return one text-line result")
-    # TextRecResult is a dict. Its JSON form wraps the same fields in "res".
-    result = predictions[0].get("res", predictions[0])
-    if not isinstance(result, dict) or not isinstance(result.get("rec_text"), str):
+    result = predictions[0]
+    if not isinstance(result.get("rec_text"), str):
         raise ValueError("PaddleOCR result is missing rec_text")
     score = result.get("rec_score")
     try:

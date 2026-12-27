@@ -21,11 +21,10 @@ class OCRBackend(Protocol):
 
 
 def load_backend(name: str) -> OCRBackend:
-    normalized = name.strip().lower()
-    if normalized in ("paddle", "paddleocr"):
+    if name == "paddle":
         from .paddle_backend import PaddleOCRBackend
         return PaddleOCRBackend()
-    if normalized in ("trocr", "microsoft-trocr"):
+    if name == "trocr":
         from .trocr_backend import TrOCRBackend
         return TrOCRBackend()
     raise ValueError(f"Unknown OCR backend: {name!r}. Choose 'paddle' or 'trocr'.")

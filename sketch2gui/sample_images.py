@@ -41,29 +41,17 @@ def draw_ink(strokes: Iterable[Stroke], *, size: tuple[int, int], origin: tuple[
     return image
 
 
-def render_strokes(
-    strokes: Iterable[Stroke],
-    *,
-    scale: float = 2.0,
-    padding: float = 24.0,
-    max_dimension: int = 3200,
-):
+def render_strokes(strokes: Iterable[Stroke]):
     """Render every stroke into a white PNG-friendly image without cropping.
 
     The image fits the stroke bounds plus padding. Large drawings are scaled down
     to stay within ``max_dimension``.
     """
+    scale, padding, max_dimension = 2.0, 24.0, 3200
     stroke_list = list(strokes)
     bounds = ink_bounds(stroke_list)
     if bounds is None:
         raise ValueError("No strokes to save")
-    if scale <= 0:
-        raise ValueError("Scale must be greater than zero")
-    if padding < 0:
-        raise ValueError("Padding cannot be negative")
-    if max_dimension < 48:
-        raise ValueError("Maximum image dimension must be at least 48 pixels")
-
     left, top, right, bottom = bounds
 
     content_width = max(right - left, 1.0)
