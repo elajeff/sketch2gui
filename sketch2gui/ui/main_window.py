@@ -807,7 +807,11 @@ class MainWindow(QMainWindow):
         truth, ok = QInputDialog.getText(self, "Label OCR sample", "What text did you draw? (ground truth)")
         if not ok or not truth.strip():
             return
-        suggested = Path.cwd() / "benchmark" / "samples" / f"sample_{time.time_ns()}.png"
+        folder = Path.cwd() / "benchmark" / "samples"
+        if not folder.is_dir():
+            # The packaged app has no benchmark folder, and a new build replaces its own folder.
+            folder = Path.home()
+        suggested = folder / f"sample_{time.time_ns()}.png"
         path, _ = QFileDialog.getSaveFileName(self, "Save labeled OCR sample", str(suggested), "PNG image (*.png)")
         if not path:
             return

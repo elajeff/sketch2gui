@@ -476,6 +476,18 @@ class MainWindowEditingTests(unittest.TestCase):
             self.assertEqual(image_path.read_bytes(), original_image)
             self.assertEqual(truth_path.read_text(encoding="utf-8"), "Original label")
 
+    def test_samples_go_to_the_home_folder_without_a_benchmark_folder(self):
+        self.window.document.strokes = [Stroke([(10, 10), (50, 40)])]
+        with tempfile.TemporaryDirectory() as folder:
+            samples = Path(folder) / "benchmark" / "samples"
+            for expected in (Path.home(), samples):
+                with patch("sketch2gui.ui.main_window.Path.cwd", return_value=Path(folder)), \
+                     patch("sketch2gui.ui.main_window.QInputDialog.getText", return_value=("Name", True)), \
+                     patch("sketch2gui.ui.main_window.QFileDialog.getSaveFileName", return_value=("", "")) as dialog:
+                    self.window.save_ocr_sample()
+                self.assertEqual(Path(dialog.call_args.args[2]).parent, expected)
+                samples.mkdir(parents=True, exist_ok=True)
+
     def test_new_freehand_stroke_updates_preview_without_interpretation(self):
         self.show_elements()
         stroke = Stroke([(80, 100), (180, 100)], width=3.0)
