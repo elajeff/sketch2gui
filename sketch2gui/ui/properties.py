@@ -57,7 +57,6 @@ class PropertiesPanel(QWidget):
         chart_form = QFormLayout(chart_box)
         self.chart_values_edit = QLineEdit()
         self.chart_values_edit.setPlaceholderText("e.g. 4, 7, 3, 8")
-        self.chart_values_edit.setToolTip(f"Enter up to {MAX_CHART_VALUES} comma-separated numeric values. At least two values draw a line.")
         chart_form.addRow("Values", self.chart_values_edit)
         outer.addWidget(chart_box)
 
@@ -134,9 +133,12 @@ class PropertiesPanel(QWidget):
             self.chart_values_edit.setStyleSheet("QLineEdit { border: 1px solid #D92D20; }")
             self.chart_values_edit.setToolTip(f"Enter up to {MAX_CHART_VALUES} comma-separated finite numbers, e.g. 4, 7, 3, 8.")
             return
+        self._clear_chart_error()
+        self.change_requested.emit("chart_values", values)
+
+    def _clear_chart_error(self) -> None:
         self.chart_values_edit.setStyleSheet("")
         self.chart_values_edit.setToolTip(f"Enter up to {MAX_CHART_VALUES} comma-separated numeric values. At least two values draw a line.")
-        self.change_requested.emit("chart_values", values)
 
     def _send(self, field: str, value: object) -> None:
         if not self._loading and self._element_id:
@@ -149,6 +151,7 @@ class PropertiesPanel(QWidget):
     def set_element(self, element: UIElement | None) -> None:
         self._loading = True
         self._element_id = element.element_id if element else None
+        self._clear_chart_error()
         enabled = element is not None
         self.accept_button.setVisible(enabled and not element.confirmed)
         for control in (self.type_combo, self.text_edit, self.placeholder_edit,
