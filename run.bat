@@ -21,7 +21,6 @@ if not exist "%PYTHON%" (
   echo Creating the Sketch2GUI virtual environment...
   py -3.13 -m venv .venv
   if errorlevel 1 goto :failed
-  set "NEED_INSTALL=1"
 )
 
 "%PYTHON%" -c "import struct, sys; raise SystemExit(0 if sys.version_info[:2] == (3, 13) and struct.calcsize('P') == 8 else 1)"
