@@ -6,7 +6,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from ..models import COMPONENT_NAMES, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement, clamp
+from ..models import COMPONENT_NAMES, DEFAULT_PLACEHOLDER, DesignDocument, Stroke, UIElement
 from .painting import paint_chart, paint_tick
 
 DRAWING_FOOTER_HEIGHT = 28
@@ -269,10 +269,6 @@ class DrawingCanvas(QWidget):
                 else:
                     bottom = self._snap_value(bottom)
                 width, height = max(8.0, right - x), max(8.0, bottom - y)
-            x = clamp(x, 0.0, max(0.0, self.document.width-width))
-            y = clamp(y, 0.0, max(0.0, self.document.height-height))
-            width = min(width, float(self.document.width)-x)
-            height = min(height, float(self.document.height)-y)
             self.element_geometry_changed.emit(element_id, x, y, width, height)
 
     def _finish_shape(self, release_point: tuple[float, float]) -> None:
