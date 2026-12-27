@@ -14,4 +14,4 @@ Run commands from the repository root. Labeled samples are pairs of image files 
 .\.venv\Scripts\python.exe .\tools\ocr\benchmark_ocr.py --samples .\benchmark\line_samples --engines paddle --output .\benchmark\results-paddle
 ```
 
-For the historical experiment, metric definitions and preprocessing details, see [`../../docs/ocr-evaluation.md`](../../docs/ocr-evaluation.md). The recorded experiment is exploratory and small; its metrics should not be treated as general accuracy estimates.
+For the historical experiment and preprocessing details, see [`../../docs/ocr-evaluation.md`](../../docs/ocr-evaluation.md). The recorded experiment is exploratory and small; its metrics should not be treated as general accuracy estimates.
