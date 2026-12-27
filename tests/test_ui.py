@@ -833,6 +833,22 @@ class MainWindowEditingTests(unittest.TestCase):
             self.window.document.elements[0].chart_values, [1e308, -1e308, 0.0]
         )
 
+    def test_chart_value_error_goes_away_with_the_selection(self):
+        first = UIElement("chart", 10, 10, 220, 120, chart_values=[1, 2])
+        second = UIElement("chart", 250, 10, 220, 120, chart_values=[3, 4])
+        self.show_elements(first, second)
+        editor = self.window.properties.chart_values_edit
+        self.window.select_element(first.element_id)
+        tooltip = editor.toolTip()
+        editor.setText("a, b")
+        editor.editingFinished.emit()
+        self.assertIn("border", editor.styleSheet())
+
+        self.window.select_element(second.element_id)
+
+        self.assertEqual(editor.styleSheet(), "")
+        self.assertEqual(editor.toolTip(), tooltip)
+
     def test_leaving_the_chart_values_box_keeps_the_numbers_exact(self):
         chart = UIElement("chart", 10, 10, 220, 120, chart_values=[1234567, 2.5])
         self.show_elements(chart)
