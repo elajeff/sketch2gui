@@ -4,7 +4,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, QRunnable, Signal
 
 from ..geometry import recognize_sketch
-from ..models import MAX_PROJECT_ELEMENTS, DesignDocument
+from ..models import DesignDocument
 from ..ocr import load_backend
 
 
@@ -44,8 +44,6 @@ class InterpretWorker(QRunnable):
             result = recognize_sketch(
                 self.document, ocr=ocr_callable, on_grouping_skipped=mark_grouping_skipped,
             )
-            if len(result) > MAX_PROJECT_ELEMENTS:
-                raise ValueError(f"Recognition produced more than {MAX_PROJECT_ELEMENTS} components")
             self.signals.finished.emit(result, ocr_error, grouping_skipped)
         except Exception as exc:
             self.signals.finished.emit(None, f"{type(exc).__name__}: {exc}", False)

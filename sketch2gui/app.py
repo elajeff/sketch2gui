@@ -14,7 +14,6 @@ def main(*, smoke_test: bool = False) -> int:
     app = QApplication(sys.argv)
     app.setWindowIcon(load_app_icon())
     app.setApplicationName("Sketch2GUI")
-    app.setOrganizationName("Sketch2GUI")
     app.setStyle("Fusion")
     window = MainWindow()
     window.show()
@@ -25,7 +24,3 @@ def main(*, smoke_test: bool = False) -> int:
         # OCR can't be cancelled, and a normal exit would wait for it with no window open.
         os._exit(exit_code)
     return exit_code
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
