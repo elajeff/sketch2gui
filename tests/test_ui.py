@@ -245,6 +245,17 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.undo_button.click()
         self.assertEqual(len(self.window.document.elements), 1)
 
+    def test_delete_in_the_code_panel_keeps_the_selected_component(self):
+        self.window.show()
+        self.window.activateWindow()
+        self.app.processEvents()
+        self.window.select_element(self.element.element_id)
+        self.window.code_editor.setFocus()
+
+        QTest.keyClick(self.window.code_editor, Qt.Key.Key_Delete)
+
+        self.assertEqual(self.window.document.elements, [self.element])
+
     def test_recognized_component_can_be_deleted_with_its_strokes(self):
         stroke = Stroke([(20, 30), (180, 30)])
         self.window.document.strokes = [stroke]
