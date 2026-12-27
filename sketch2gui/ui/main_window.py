@@ -664,14 +664,15 @@ class MainWindow(QMainWindow):
                 for name, new_value in updates.items():
                     setattr(element, name, new_value)
             element.confirm()
-        if field in ("x", "y", "width", "height"):
-            self.preview.update_geometry()
-            self._refresh_all(rebuild_preview=False)
-        elif field in ("text", "placeholder", "options"):
-            self.preview.update_text(element)
-            self._refresh_all(rebuild_preview=False)
-        else:
+        if field == "element_type":
             self._refresh_all()
+        else:
+            # A click that ends the typing lands after this, so its widget has to stay.
+            if field in ("x", "y", "width", "height"):
+                self.preview.update_geometry()
+            else:
+                self.preview.update_element(element)
+            self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Component updated · preview and code synchronized.", 2200)
 
     def select_next_uncertain(self):

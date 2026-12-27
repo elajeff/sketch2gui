@@ -883,6 +883,29 @@ class MainWindowEditingTests(unittest.TestCase):
 
         self.assertEqual(chart.chart_values, [1234567.0, 2.5])
 
+    def test_clicking_a_preview_button_after_typing_selects_it(self):
+        chart = UIElement("chart", 50, 50, 200, 150, chart_values=[1, 2])
+        table = UIElement("table", 50, 250, 200, 150)
+        button = UIElement("button", 400, 300, 200, 40, text="Next")
+        self.show_elements(chart, table, button)
+        self.window.show()
+        self.app.processEvents()
+        properties = self.window.properties
+        for element, field, typed in ((chart, properties.chart_values_edit, "5, 9"),
+                                      (table, properties.table_rows_spin.lineEdit(), "5")):
+            with self.subTest(element.element_type):
+                self.window.select_element(element.element_id)
+                field.setFocus()
+                field.selectAll()
+                QTest.keyClicks(field, typed)
+
+                spot = self.window.preview.findChild(QPushButton).mapTo(self.window, QPoint(20, 10))
+                QTest.mouseClick(self.window.windowHandle(), Qt.MouseButton.LeftButton, pos=spot)
+
+                self.assertEqual(self.window.selected_id, button.element_id)
+        self.assertEqual(chart.chart_values, [5, 9])
+        self.assertEqual(self.window.preview.findChild(QTableWidget).rowCount(), 5)
+
     def test_canvas_select_tool_moves_and_resizes_component(self):
         component = UIElement("button", 40, 40, 100, 50, text="Move me", confirmed=True)
         self.show_elements(component)
@@ -1093,6 +1116,7 @@ class MainWindowEditingTests(unittest.TestCase):
     def test_table_configuration_and_cell_edits_update_model_and_code(self):
         table = UIElement("table", 10, 10, 220, 120)
         self.show_elements(table)
+        self.window.show()
         self.window.select_element(table.element_id)
         self.window.change_element_property("table_rows", 2)
         self.window.change_element_property("table_columns", 2)
@@ -1101,6 +1125,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(table.table_cells[0][0], "Name")
         self.assertIn("QTableWidget(2, 2, self)", self.window.code_editor.toPlainText())
         self.assertIn("QTableWidgetItem('Name')", self.window.code_editor.toPlainText())
+        self.app.processEvents()
         preview = self.window.preview.findChild(QTableWidget)
         self.assertEqual(preview.horizontalHeader().length(), preview.viewport().width())
 
