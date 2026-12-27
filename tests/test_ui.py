@@ -769,7 +769,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.assertEqual(len(table.table_cells[0]), table.table_columns)
         self.assertIsInstance(self.window.preview._widgets[0], QTableWidget)
 
-        self.window.update_table_cell(table.element_id, 0, 0, "Name")
+        self.window.update_table_cells(table.element_id, [(0, 0)], "Name")
         self.assertEqual(table.table_cells[0][0], "Name")
         self.assertIn("QTableWidgetItem('Name')", self.window.code_editor.toPlainText())
 
@@ -1039,7 +1039,7 @@ class MainWindowEditingTests(unittest.TestCase):
         self.window.select_element(table.element_id)
         self.window.change_element_property("table_rows", 2)
         self.window.change_element_property("table_columns", 2)
-        self.window.update_table_cell(table.element_id, 0, 0, "Name")
+        self.window.update_table_cells(table.element_id, [(0, 0)], "Name")
         self.assertEqual((table.table_rows, table.table_columns), (2, 2))
         self.assertEqual(table.table_cells[0][0], "Name")
         self.assertIn("QTableWidget(2, 2, self)", self.window.code_editor.toPlainText())
@@ -1098,6 +1098,18 @@ class MainWindowEditingTests(unittest.TestCase):
 
         self.assertEqual(self.window.document.elements, [table])
         self.assertEqual(table.table_cells[0][0], "")
+
+    def test_clearing_a_block_of_cells_is_one_undo_step(self):
+        cells = [["a", "b"], ["c", "d"]]
+        self.show_elements(UIElement("table", 10, 10, 320, 200, table_rows=2, table_columns=2, table_cells=cells))
+        widget = self.window.preview.findChild(QTableWidget)
+        widget.selectAll()
+
+        QTest.keyClick(widget, Qt.Key.Key_Delete)
+
+        self.assertEqual(self.window.document.elements[0].table_cells, [["", ""], ["", ""]])
+        self.window.undo()
+        self.assertEqual(self.window.document.elements[0].table_cells, cells)
 
     def test_interpret_button_turns_canvas_strokes_into_reviewable_suggestions(self):
         self.show_elements()

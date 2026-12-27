@@ -241,7 +241,7 @@ class MainWindow(QMainWindow):
         self.duplicate_button.clicked.connect(self.duplicate_selected_elements)
         self.align_button.clicked.connect(self.align_selected_elements)
         self.tidy_button.clicked.connect(self.tidy_layout)
-        self.preview.table_cell_changed.connect(self.update_table_cell)
+        self.preview.table_cells_changed.connect(self.update_table_cells)
         self.preview.selection_toggled.connect(self.toggle_selected_element)
         self.drawing_tool_combo.currentIndexChanged.connect(
             lambda _index: self.canvas.set_tool(str(self.drawing_tool_combo.currentData()))
@@ -496,17 +496,19 @@ class MainWindow(QMainWindow):
         self._refresh_all(rebuild_preview=False)
         self.statusBar().showMessage("Layout tidied. Undo brings the old positions back.", 5000)
 
-    def update_table_cell(self, element_id: str, row: int, column: int, value: str):
+    def update_table_cells(self, element_id: str, cells: list[tuple[int, int]], value: str):
         element = self.document.element(element_id)
         if element is None or element.element_type != "table" or self._busy:
             return
-        if not (0 <= row < element.table_rows and 0 <= column < element.table_columns):
-            return
         value = str(value)[:MAX_CELL_CHARS]
-        if element.table_cells[row][column] == value:
+        changed = [(row, column) for row, column in cells
+                   if 0 <= row < element.table_rows and 0 <= column < element.table_columns
+                   and element.table_cells[row][column] != value]
+        if not changed:
             return
         self._snapshot()
-        element.table_cells[row][column] = value
+        for row, column in changed:
+            element.table_cells[row][column] = value
         element.confirm()
         self._refresh_code()
         self.canvas.update()
