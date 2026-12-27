@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -127,7 +127,7 @@ class _TableCellDelegate(QStyledItemDelegate):
 class PreviewSurface(QWidget):
     element_selected = Signal(object)
     text_edit_finished = Signal(str, str)
-    table_cell_changed = Signal(str, int, int, str)
+    table_cells_changed = Signal(str, list, str)
     selection_toggled = Signal(object)
 
     def __init__(self, parent=None):
@@ -168,8 +168,8 @@ class PreviewSurface(QWidget):
                 widget.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
                 widget.cellChanged.connect(
                     lambda row, column, element_id=element.element_id, table=widget:
-                    self.table_cell_changed.emit(
-                        element_id, row, column,
+                    self.table_cells_changed.emit(
+                        element_id, [(row, column)],
                         table.item(row, column).text() if table.item(row, column) else "",
                     )
                 )
@@ -314,8 +314,14 @@ class PreviewSurface(QWidget):
             if event.type() == QEvent.Type.ShortcutOverride:
                 event.accept()
             else:
-                for item in watched.selectedItems():
-                    item.setText("")
+                items = watched.selectedItems()
+                # One signal for all of them, so that one undo brings the whole block back.
+                with QSignalBlocker(watched):
+                    for item in items:
+                        item.setText("")
+                self.table_cells_changed.emit(
+                    watched.property("element_id"), [(item.row(), item.column()) for item in items], "",
+                )
             return True
         if event.type() == QEvent.Type.MouseButtonPress:
             element_id = watched.property("element_id")
