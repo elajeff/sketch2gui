@@ -436,7 +436,7 @@ class DrawingCanvas(QWidget):
             else:
                 painter.drawEllipse(int(x), yy, size, size)
             painter.drawText(int(x+size+6), int(y), max(0, int(w-size-6)), int(h),
-                             Qt.AlignmentFlag.AlignVCenter, element.text)
+                             Qt.AlignmentFlag.AlignVCenter, element.text or "Option")
             if element.element_type == "checkbox" and element.checked:
                 paint_tick(painter, QRectF(x, yy, size, size))
         elif element.element_type == "panel":
