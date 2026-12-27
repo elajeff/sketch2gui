@@ -40,7 +40,7 @@ def write_text(target: Path, contents: str) -> None:
     temporary_path: Path | None = None
     try:
         with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=target.parent,
+            mode="w", encoding="utf-8", newline="\n", dir=target.parent,
             prefix=f".{target.name}.", suffix=".tmp", delete=False,
         ) as temporary_file:
             temporary_path = Path(temporary_file.name)
