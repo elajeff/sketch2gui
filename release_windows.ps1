@@ -1,15 +1,11 @@
 $ErrorActionPreference = "Stop"
 $projectRoot = $PSScriptRoot
-$buildScript = Join-Path $projectRoot "build_windows.bat"
-
-if (-not (Test-Path -LiteralPath $buildScript -PathType Leaf)) {
-    throw "Required build script not found: '$buildScript'. Restore 'build_windows.bat' to the project root '$projectRoot' and try again."
-}
 
 Push-Location $projectRoot
 try {
     Write-Host "Running syntax checks, tests, and the OCR-enabled Windows build..."
-    & $env:ComSpec /d /c "`"$buildScript`""
+    # A full path here fails when a folder name has & or ( in it.
+    & $env:ComSpec /d /c .\build_windows.bat
     if ($LASTEXITCODE -ne 0) {
         throw "build_windows.bat failed (exit $LASTEXITCODE). The release ZIP was not created."
     }
